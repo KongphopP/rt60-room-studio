@@ -54,12 +54,34 @@ Plain HTML, CSS and JavaScript, with no install and no build step.
 | `js/ui/` | Controls, material picker, report and theme |
 | `css/` | Styles |
 | `check.html` | Formula check. Open it to see PASS or what differs. |
+| `python/` | The same formulas in Python, with tests |
 
 To serve the folder locally:
 
 ```bash
 python3 -m http.server 8765
 ```
+
+## Python version
+
+`python/rt60.py` calculates the same results as the web app, using only the standard library. It reads the material data from `js/data/`, so there is one copy of it. Run this from the `python` folder:
+
+```python
+import rt60
+
+room = {"width": 5, "length": 4, "height": 3}
+finish = {side: {"base": "concrete", "patches": []} for side in rt60.SURFACES}
+finish["ceiling"]["patches"].append({"material": "wool50", "area": 10})
+print(rt60.analyse(room, finish, "eyring")["rt"])  # seconds at 125 Hz to 4 kHz
+```
+
+To run the tests from the project folder:
+
+```bash
+python3 -m unittest discover -s python
+```
+
+One test compares Python with `js/core/calc.js` on 512 rooms. It needs a JavaScript shell (built into macOS) and is skipped without one.
 
 ## Limitations
 
