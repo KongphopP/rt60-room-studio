@@ -45,13 +45,14 @@ Eyring is chosen automatically when the average absorption is above 20%, and Sab
 
 Plain HTML, CSS and JavaScript, with no install and no build step.
 
-| File | Description |
+| Path | Description |
 |---|---|
 | `index.html` | The page. Open it in a browser. |
-| `calc.js` | Room geometry and RT60 formulas |
-| `materials.js`, `catalog.js` | Built-in materials |
-| `room.js`, `furniture.js`, `textures.js` | 3D view |
-| `report.js` | Printable report |
+| `js/core/` | Room geometry and RT60 formulas |
+| `js/data/` | Materials, the user's own materials and the example rooms |
+| `js/view/` | 3D view |
+| `js/ui/` | Controls, material picker, report and theme |
+| `css/` | Styles |
 | `check.html` | Formula check. Open it to see PASS or what differs. |
 
 To serve the folder locally:

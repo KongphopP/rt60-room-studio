@@ -27,6 +27,8 @@ function openPicker(title, current, onPick) {
   $("pickerSearch").value = "";
   renderPickerList();
   $("picker").showModal();
+  // Only with a mouse: on a touch screen this would open the keyboard over the list.
+  if (matchMedia("(pointer: fine)").matches) $("pickerSearch").focus();
   $("pickerList").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
 }
 

@@ -212,7 +212,8 @@ button.primary { flex: none; margin-top: 8px; padding: 12px; font-weight: 600; b
   #report p { margin: 4px 0; }
   #report table { font-size: 10px; }
   #report th, #report td { padding: 2px 4px; }
-  #report tr, #report figure, #report .keep { break-inside: avoid; }
+  #report tr, #report figure, #report .keep { break-inside: avoid; page-break-inside: avoid; } /* Safari only knows the second */
+  #report .keep { display: inline-block; width: 100%; } /* Safari still splits a plain block */
   #report .info { width: auto; }
   #report .info td { border: 0; padding: 1px 12px 1px 0; text-align: left; }
   #report .mat th:nth-child(-n+2), #report .mat td:nth-child(-n+2) { text-align: left; }
@@ -227,4 +228,12 @@ button.primary { flex: none; margin-top: 8px; padding: 12px; font-weight: 600; b
   #report figure svg text { fill: var(--text); font-size: 17px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
   #report .graph { display: block; width: 100%; height: auto; }
   #report .graph text { fill: var(--muted); font-size: 12px; }
+}
+
+/* iOS Safari: a date field is wider than its box unless its own styling is removed. */
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-height: 38px; }
+/* iOS zooms the page into any field with text under 16px. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  .door label:has(select) { grid-column: 1 / -1; } /* door names get cut off in half a row */
 }

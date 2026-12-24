@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RT60 Room Studio — Sabine &amp; Eyring</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="theme.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/ui/theme.js"></script>
 </head>
 <body>
   <header>
@@ -136,7 +136,7 @@
   </main>
   <dialog id="picker" aria-labelledby="pickerTitle">
     <div class="row between"><h2 id="pickerTitle"></h2><button type="button" id="pickerClose" aria-label="Close">×</button></div>
-    <input id="pickerSearch" type="search" placeholder="Search all materials, e.g. door, carpet" aria-label="Search all materials" autofocus>
+    <input id="pickerSearch" type="search" placeholder="Search all materials, e.g. door, carpet" aria-label="Search all materials">
     <div class="chips" id="pickerChips"></div>
     <p class="muted">The bar shows how much sound each material absorbs at 500 Hz</p>
     <div id="pickerList"></div>
@@ -153,16 +153,16 @@
     <button type="button" id="reportPrint" class="primary">Create PDF</button>
   </dialog>
   <div id="report"></div>
-  <script src="materials.js"></script>
-  <script src="catalog.js"></script>
-  <script src="library.js"></script>
-  <script src="calc.js"></script>
-  <script src="textures.js"></script>
-  <script src="room.js"></script>
-  <script src="demos.js"></script>
-  <script src="furniture.js"></script>
-  <script src="app.js"></script>
-  <script src="picker.js"></script>
-  <script src="report.js"></script>
+  <script src="js/data/materials.js"></script>
+  <script src="js/data/catalog.js"></script>
+  <script src="js/data/library.js"></script>
+  <script src="js/core/calc.js"></script>
+  <script src="js/view/textures.js"></script>
+  <script src="js/view/room.js"></script>
+  <script src="js/data/demos.js"></script>
+  <script src="js/view/furniture.js"></script>
+  <script src="js/ui/app.js"></script>
+  <script src="js/ui/picker.js"></script>
+  <script src="js/ui/report.js"></script>
 </body>
 </html>
