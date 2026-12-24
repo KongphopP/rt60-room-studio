@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>RT60 formula check</title></head>
+<body>
+<h1>Formula check</h1>
+<pre id="out">Not run.</pre>
+<script src="materials.js"></script>
+<script src="catalog.js"></script>
+<script src="library.js"></script>
+<script src="calc.js"></script>
+<script>
+// Open this page in a browser after changing calc.js. Expected values were worked out by hand.
+const failed = [];
+let count = 0;
+const near = (name, got, want) => {
+  count++;
+  if (!(Math.abs(got - want) < 0.001)) failed.push(`${name}: got ${got}, expected ${want}`);
+};
+const room = { width: 5, length: 4, height: 3 };
+const riser = { steps: [{ depth: 2, height: 0.5 }], material: "" };
+const flat = roomShape(room);
+const raised = roomShape(room, riser);
+const finish = () => Object.fromEntries(SURFACES.map(([key]) => [key, { base: "concrete", patches: [] }]));
+
+near("Sabine", sabine(100, 16), 1);
+near("Eyring", eyring(100, 100, 20), 0.7170);
+near("Recommended 500 Hz", recommended(100, 500, 4), 0.6471);
+near("Recommended 250 Hz", recommended(100, 250, 4), 0.7442);
+near("Volume", flat.volume, 60);
+near("Surface", flat.surface, 94);
+near("Volume with riser", raised.volume, 55);
+near("Lower floor with riser", raised.areas.floor, 10);
+near("Riser area", raised.riserArea, 12.5);
+near("Surface with riser", raised.surface, 92);
+near("Within range", verdict(1.19, 1) === "ok", true);
+near("Too reverberant", verdict(1.21, 1) === "high", true);
+near("Too dry", verdict(0.79, 1) === "low", true);
+
+const empty = analyse(room, finish(), "sabine");
+const full = analyse(room, finish(), "sabine", undefined, 0, undefined, 10);
+near("Ten people at 500 Hz", full.absorption[2] - empty.absorption[2], 4.4);
+near("Concrete room at 500 Hz", empty.rt[2], 0.16 * 60 / (94 * MATERIALS.concrete[2][2]));
+const tooBig = finish();
+tooBig.floor.patches.push({ material: "carpet", area: 21 });
+near("Oversized item is flagged", analyse(room, tooBig, "sabine").overflow.includes("floor"), true);
+
+document.getElementById("out").textContent = failed.length
+  ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;
+</script>
+</body>
+</html>

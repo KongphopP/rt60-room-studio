@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RT60 Room Studio — Sabine &amp; Eyring</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>RT60 Room Studio</h1>
+      <p>Change a room's surfaces and see how long sound lingers.</p>
+    </div>
+    <div class="actions">
+    <button type="button" id="reportOpen" class="report-button">Print report</button>
+    <div class="seg theme" id="themeSeg" role="group" aria-label="Appearance">
+      <button data-value="auto">Auto</button>
+      <button data-value="light">Light</button>
+      <button data-value="dark">Dark</button>
+    </div>
+    </div>
+  </header>
+
+  <div id="sticky" class="sticky" aria-hidden="true"></div>
+
+  <main>
+    <p class="error" id="error" role="alert"></p>
+
+    <section class="use" id="examples" aria-label="Room">
+      <span class="muted">Room</span>
+      <button data-example="demo" data-k="4">Meeting room</button>
+      <button data-example="demo" data-k="5">Home theatre</button>
+      <button data-example="demo" data-k="6">Classroom</button>
+      <button type="button" id="blank" class="link">Start blank</button>
+    </section>
+
+    <section class="card verdict">
+      <div>
+        <small>RT60 at 500 Hz · before → after</small>
+        <div class="big" id="headline"></div>
+        <div id="status" class="status"></div>
+        <div id="verdictText" class="muted"></div>
+        <div id="fullText"></div>
+      </div>
+      <div class="gauge" id="gauge" aria-hidden="true"></div>
+    </section>
+
+    <div class="studio">
+      <section class="card stage">
+        <div class="stage-top">
+          <span class="muted">Editing the room</span>
+        <div class="seg" id="stateSeg" aria-label="Room state being edited">
+          <button data-value="before">Before</button>
+          <button data-value="after">After</button>
+        </div>
+        </div>
+        <div class="dims">
+          <label>Width (m)<input id="width" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
+          <label>Length (m)<input id="length" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
+          <label>Height (m)<input id="height" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
+        </div>
+        <p class="muted" id="roomStats"></p>
+        <svg id="room" viewBox="0 20 600 360" role="img" aria-label="3D view of the room. Use the surface buttons below to select a surface."></svg>
+        <div class="stage-bar">
+          <span class="muted">Drag to rotate</span>
+          <span>
+            <button id="turnLeft" aria-label="Rotate left">⟲</button>
+            <button id="turnRight" aria-label="Rotate right">⟳</button>
+          </span>
+        </div>
+        <div id="curtain" class="curtain" hidden>
+          <label for="open">Curtain · <span id="openValue"></span></label>
+          <input id="open" type="range" min="0" max="100" step="5" value="0">
+          <span class="muted" id="curtainNote"></span>
+        </div>
+        <div class="swatches" id="swatches"></div>
+        <label class="people">People in the room<input id="people" type="number" min="0" step="1" inputmode="numeric"></label>
+        <fieldset class="riser">
+          <legend>Riser (raised floor at the back)</legend>
+          <div id="riserSteps"></div>
+          <button type="button" id="riserAdd">+ Add step</button>
+          <button type="button" class="pick" id="riserPick" aria-label="Riser material. Change"></button>
+          <button type="button" class="link" id="riserSame" hidden>Use the floor material</button>
+          <p class="muted" id="riserNote"></p>
+        </fieldset>
+        <div class="door">
+          <label>Door on
+            <select id="door">
+              <option value="front">Front wall</option>
+              <option value="back">Back wall</option>
+              <option value="left">Left wall</option>
+              <option value="right">Right wall</option>
+            </select>
+          </label>
+          <label>Door type<select id="doorType"></select></label>
+          <label>Door width (m)<input id="doorWidth" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
+          <label>Door height (m)<input id="doorHeight" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
+        </div>
+      </section>
+
+      <section class="card inspector">
+        <p class="muted chips-title">Choose a surface to edit</p>
+        <div class="chips" id="chips"></div>
+        <div id="inspector"></div>
+      </section>
+
+      <section class="card results">
+        <h2>By frequency</h2>
+        <p class="muted" id="methodNote"></p>
+        <details class="advanced">
+          <summary>Advanced</summary>
+          <div class="method">
+            <span class="muted">Formula</span>
+            <div class="seg" id="methodSeg" role="group" aria-label="Formula">
+              <button data-value="auto">Automatic</button>
+              <button data-value="sabine">Sabine</button>
+              <button data-value="eyring">Eyring</button>
+            </div>
+          </div>
+        </details>
+        <div class="legend">
+          <span><i class="k before"></i>Before</span>
+          <span><i class="k after"></i>After</span>
+          <span><i class="k target"></i>Recommended (±20%)</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="chart" role="img" aria-label="RT60 by frequency; values are listed in the table below"></svg>
+          <div id="tip" hidden></div>
+        </div>
+        <div class="table-wrap"><table id="table"></table></div>
+        <p class="muted">Calculated estimates, not measurements. The recommended value depends on the room volume and room use.</p>
+      </section>
+    </div>
+  </main>
+  <dialog id="picker" aria-labelledby="pickerTitle">
+    <div class="row between"><h2 id="pickerTitle"></h2><button type="button" id="pickerClose" aria-label="Close">×</button></div>
+    <input id="pickerSearch" type="search" placeholder="Search all materials, e.g. door, carpet" aria-label="Search all materials" autofocus>
+    <div class="chips" id="pickerChips"></div>
+    <p class="muted">The bar shows how much sound each material absorbs at 500 Hz</p>
+    <div id="pickerList"></div>
+  </dialog>
+  <dialog id="reportForm" aria-labelledby="reportTitle">
+    <div class="row between"><h2 id="reportTitle">Report details</h2><button type="button" id="reportClose" aria-label="Close">×</button></div>
+    <p class="muted">All optional. Empty fields are left out; empty Notes leaves a blank space to write in. In the print window, choose “Save as PDF”.</p>
+    <label>Project name<input id="r_project" maxlength="80"></label>
+    <label>Room name<input id="r_roomName" maxlength="80"></label>
+    <label>Prepared for<input id="r_client" maxlength="80"></label>
+    <label>Prepared by<input id="r_author" maxlength="80"></label>
+    <label>Date<input id="r_date" type="date"></label>
+    <label>Notes<textarea id="r_notes" rows="4" maxlength="2000"></textarea></label>
+    <button type="button" id="reportPrint" class="primary">Create PDF</button>
+  </dialog>
+  <div id="report"></div>
+  <script src="materials.js"></script>
+  <script src="catalog.js"></script>
+  <script src="library.js"></script>
+  <script src="calc.js"></script>
+  <script src="textures.js"></script>
+  <script src="room.js"></script>
+  <script src="demos.js"></script>
+  <script src="furniture.js"></script>
+  <script src="app.js"></script>
+  <script src="picker.js"></script>
+  <script src="report.js"></script>
+</body>
+</html>
