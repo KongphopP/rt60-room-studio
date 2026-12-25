@@ -204,6 +204,10 @@ button.primary { flex: none; margin-top: 8px; padding: 12px; font-weight: 600; b
 /* Before is blue and After is orange everywhere a number is shown. */
 .big .before, .sticky .before, .full .before, tr.before, #report .before { color: var(--before-text); }
 .big .after, .sticky .after, .full .after, tr.after, #report .after { color: var(--after-text); }
+/* Table: a faint row tint for Before/After, numbers in the normal text colour so they are easy to read. */
+#table td { color: var(--text); }
+#table tr.before { background: color-mix(in srgb, var(--before) 7%, transparent); }
+#table tr.after { background: color-mix(in srgb, var(--after) 7%, transparent); }
 .untreated .after-key { display: none; }
 
 /* Enlarged material sample. Holding a finger on a material must not select its text or open a menu. */
