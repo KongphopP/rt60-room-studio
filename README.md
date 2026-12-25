@@ -54,7 +54,7 @@ Plain HTML, CSS and JavaScript, with no install and no build step.
 | `js/view/` | 3D view |
 | `js/ui/` | Controls, material picker, report and theme |
 | `css/` | Styles |
-| `check.html` | Formula check. Open it to see PASS or what differs. |
+| `check.html` | Checks the formulas, door placement and the material preview. Open it to see PASS or what differs. |
 | `python/` | The same formulas in Python, with tests |
 
 To serve the folder locally:

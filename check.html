@@ -8,6 +8,9 @@
 <script src="js/data/catalog.js"></script>
 <script src="js/data/library.js"></script>
 <script src="js/core/calc.js"></script>
+<script src="js/view/textures.js"></script>
+<script src="js/view/room.js"></script>
+<script src="js/ui/preview.js"></script>
 <script>
 // Open this page in a browser after changing calc.js. Expected values were worked out by hand.
 const failed = [];
@@ -91,8 +94,37 @@ near("A second door adds as much as the first", two.absorption[2] - one.absorpti
 near("A list of one door equals one door", analyse(room, finish(), "sabine", [door]).absorption[2], one.absorption[2]);
 near("Doors wider than the wall are flagged", analyse(room, finish(), "sabine", [{ ...door, width: 3 }, { ...door, width: 3 }]).misfit.includes("back"), true);
 
-document.getElementById("out").textContent = failed.length
-  ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;
+// Two doors that together nearly fill a 5 m wall are drawn side by side.
+for (const side of ["left", "back"]) {
+  const wide = { wall: side, width: 2.45, height: 2, material: "plywood" };
+  const [p, q] = doorPlaces({ width: 5, length: 5, height: 3 }, [wide, wide]).sort((a, b) => a.start - b.start);
+  near(`Wide doors do not overlap (${side} wall)`, p.start >= 0 && p.end <= q.start + 1e-9 && q.end <= 1 + 1e-9, true);
+}
+
+// Material preview: a long touch shows the sample and does not choose the material; a tap still does.
+(async () => {
+  const pick = document.createElement("button");
+  pick.className = "pick";
+  pick.innerHTML = '<svg data-material="concrete"></svg>Concrete';
+  document.body.append(pick);
+  let chosen = 0;
+  pick.addEventListener("click", () => chosen++);
+  const touch = (type) => pick.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch" }));
+  touch("pointerdown");
+  await new Promise((done) => setTimeout(done, HOLD_MS + 100));
+  near("Holding shows the sample", Boolean(document.getElementById("preview")), true);
+  touch("pointerup");
+  pick.click();
+  near("Letting go closes the sample", Boolean(document.getElementById("preview")), false);
+  near("Letting go after a hold does not choose", chosen, 0);
+  touch("pointerdown");
+  touch("pointerup");
+  pick.click();
+  near("A tap still chooses", chosen, 1);
+  pick.remove();
+  document.getElementById("out").textContent = failed.length
+    ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;
+})();
 </script>
 </body>
 </html>

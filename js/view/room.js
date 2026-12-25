@@ -29,13 +29,17 @@ function viewFor(key, view) {
 // Where each door sits on its wall, as fractions of the wall. Placed towards the back, away from the screen,
 // with further doors on the same wall beside the first. A door where the riser is stands on top of it.
 function doorPlaces(room, doors, riser) {
-  const used = {};
-  return doorList(doors).map((door) => {
+  const list = doorList(doors), next = {};
+  return list.map((door) => {
     const size = doorSize(room, door);
     const width = size.width / size.wallLength;
-    const offset = used[door.wall] || 0;
-    used[door.wall] = offset + width + 0.03;
-    const start = door.wall === "left" ? Math.max(0, 0.94 - offset - width) : Math.min(0.06 + offset, 1 - width);
+    // The space at the wall's end and between doors shrinks on a nearly full wall.
+    const same = list.filter((d) => d.wall === door.wall);
+    const free = Math.max(0, 1 - same.reduce((sum, d) => sum + doorSize(room, d).width / size.wallLength, 0));
+    const margin = Math.min(0.06, free), gap = Math.min(0.03, (free - margin) / Math.max(1, same.length - 1));
+    const offset = next[door.wall] ?? margin;
+    next[door.wall] = offset + width + gap;
+    const start = door.wall === "left" ? Math.max(0, 1 - offset - width) : Math.min(offset, 1 - width);
     // Distances from the back wall that the door covers; it stands on the highest step under it.
     const [from, to] = door.wall === "left" ? [(1 - start - width) * room.length, (1 - start) * room.length]
       : door.wall === "right" ? [start * room.length, (start + width) * room.length]
