@@ -82,6 +82,7 @@ function layoutSurface(room, finish, key, door, use, riser) {
       if (key === "right") taken.push([(s.near + s.far) / 2, s.top / 2, s.depth, s.top]);
     }
   }
+  const stepBoxes = taken.length; // everything listed so far is the riser
   if (key === door.wall) {
     const d = doorPlace(room, door, riser);
     taken.push([((d.start + d.end) / 2) * lu, (d.base + d.height / 2) * lv, d.width * lu, d.height * lv]);
@@ -99,7 +100,9 @@ function layoutSurface(room, finish, key, door, use, riser) {
   const pieces = [];
   let crowded = false;
   const place = (material, wanted, behind) => {
-    let spot = freeSpot(wanted, taken, lu, lv);
+    // A curtain on a wall stays where its window is; the riser is drawn in front of its lower part.
+    const obstacles = !flat && isCurtain(material) ? taken.slice(stepBoxes) : taken;
+    let spot = freeSpot(wanted, obstacles, lu, lv);
     // A floor or ceiling item that does not fit is turned, or made shorter and wider with the same area.
     if (!spot && flat) {
       const [u, v, w, h] = wanted, clear = lv - (key === "floor" ? depth : 0);
