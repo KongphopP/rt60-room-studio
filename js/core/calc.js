@@ -59,16 +59,23 @@ const curtainCover = (open) => 1 - (1 - GATHERED) * open;
 
 // The finish as it is with curtains opened by `open` (0 = closed, 1 = fully open).
 // Uncovered area shows the window behind the curtain, if any, otherwise the surface material.
+// A `curtain` set on glass covers exactly that glass: the glass is exposed as the curtain gathers.
 function openCurtains(areas, finish, open, door) {
   return Object.fromEntries(SURFACES.map(([key]) => {
-    let { base, patches } = finish[key];
+    let { base, patches, curtain } = finish[key];
     const cloth = base;
+    const used = patches.reduce((sum, p) => sum + p.area, 0) + (door && door.wall === key ? door.area : 0);
     if (isCurtain(base)) { // a whole-surface curtain hangs in front of concrete
-      const used = patches.reduce((sum, p) => sum + p.area, 0) + (door && door.wall === key ? door.area : 0);
       patches = [...patches, { material: cloth, area: Math.max(0, areas[key] - used) }];
       base = "concrete";
+    } else if (curtain) { // over a whole glass wall
+      patches = [...patches, { material: curtain, area: Math.max(0, areas[key] - used), over: base }]; // gathered below
     }
     patches = patches.flatMap((p) => {
+      if (p.curtain) {
+        const area = p.area * curtainCover(open);
+        return [{ material: p.curtain, area, over: p.material }, { material: p.material, area: p.area - area }];
+      }
       if (!isCurtain(p.material)) return [p];
       const gathered = { ...p, area: p.area * curtainCover(open) };
       return p.behind ? [gathered, { material: p.behind.material, area: p.behind.area * open }] : [gathered];
@@ -77,7 +84,7 @@ function openCurtains(areas, finish, open, door) {
   }));
 }
 
-const hasCurtain = (finish) => Object.values(finish).some((s) => isCurtain(s.base) || s.patches.some((p) => isCurtain(p.material)));
+const hasCurtain = (finish) => Object.values(finish).some((s) => s.curtain || isCurtain(s.base) || s.patches.some((p) => p.curtain || isCurtain(p.material)));
 
 // Total absorption A (m² sabins) per band. Patches replace part of the base material.
 function absorption(areas, finish, door, extra = []) {
@@ -95,6 +102,116 @@ function absorption(areas, finish, door, extra = []) {
   }
   for (const part of extra) MATERIALS[part.material][2].forEach((alpha, i) => (totals[i] += part.area * alpha));
   return { totals, overflow };
+}
+
+// Most w × h pieces that fit in a W × H space without overlapping.
+// `turn` also tries one block of pieces rotated by 90°, for floors and ceilings.
+function capacity(W, H, w, h, turn) {
+  const count = (length, size) => Math.floor(length / size + 1e-9);
+  let best = count(W, w) * count(H, h);
+  if (!turn) return best;
+  for (const [a, b] of [[w, h], [h, w]]) {
+    for (let i = 0; i <= count(W, a); i++) best = Math.max(best, i * count(H, b) + count(W - i * a, b) * count(H, a));
+    for (let i = 0; i <= count(H, b); i++) best = Math.max(best, i * count(W, a) + count(W, b) * count(H - i * b, a));
+  }
+  return best;
+}
+
+// Surfaces whose attached pieces are too wide, too tall or too many to be mounted side by side.
+function misfits(room, finish, riser) {
+  const { depth, height } = riserSize(room, riser);
+  return SURFACES.map(([key]) => key).filter((key) => {
+    const flat = key === "floor" || key === "ceiling";
+    const W = key === "left" || key === "right" ? room.length : room.width;
+    const H = flat ? room.length - (key === "floor" ? depth : 0) : room.height - (key === "back" ? height : 0);
+    const pieces = finish[key].patches.filter((p) => p.w > 0 && p.h > 0 && p.n > 0);
+    const sizes = {};
+    for (const p of pieces) {
+      const size = flat ? [p.w, p.h].sort((a, b) => a - b) : [p.w, p.h];
+      (sizes[size.join("x")] ||= { size, n: 0 }).n += p.n;
+    }
+    if (Object.values(sizes).some(({ size: [w, h], n }) => n > capacity(W, H, w, h, flat))) return true;
+    if (flat) return false;
+    // Mixed sizes on a wall: pieces over half the height cannot be stacked, so their widths add up (and the same across).
+    const total = (list, side) => list.reduce((sum, p) => sum + p[side] * p.n, 0);
+    return total(pieces.filter((p) => p.h > H / 2 + 1e-9), "w") > W + 1e-9 ||
+      total(pieces.filter((p) => p.w > W / 2 + 1e-9), "h") > H + 1e-9;
+  });
+}
+
+// Walls hidden by a full-width curtain that also have items fixed to them, which cannot hang on cloth.
+// Glass on such a wall is a window behind the curtain, so it is not counted.
+const curtainClash = (finish) => SURFACES.map(([key]) => key).filter((key) => {
+  const { base, curtain, patches } = finish[key];
+  return (curtain || isCurtain(base)) && patches.some((p) => !isCurtain(p.material) && !isGlass(p.material));
+});
+
+// Changes made to "Before" carry into "After" wherever "After" has not been treated differently.
+function followBefore(old, next, after) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const without = (list, others) => { // items of `list` not matched one-for-one in `others`
+    const left = [...others];
+    return list.filter((item) => {
+      const i = left.findIndex((other) => same(item, other));
+      return i < 0 || !left.splice(i, 1);
+    });
+  };
+  for (const [key] of SURFACES) {
+    const was = old[key], now = next[key], surface = after[key];
+    for (const field of ["base", "curtain"]) {
+      if (was[field] === now[field] || surface[field] !== was[field]) continue;
+      if (now[field] === undefined) delete surface[field];
+      else surface[field] = now[field];
+    }
+    const added = without(now.patches, was.patches);
+    for (const item of without(was.patches, now.patches)) {
+      const i = surface.patches.findIndex((p) => same(p, item));
+      const replacement = added.shift(); // an edited item is one removed and one added
+      if (i >= 0) surface.patches.splice(i, 1, ...(replacement ? [structuredClone(replacement)] : []));
+    }
+    surface.patches.push(...structuredClone(added));
+  }
+}
+
+// Has anything about the surfaces been changed in "After"?
+function isTreated(before, after) {
+  const plain = (finish) => JSON.stringify(SURFACES.map(([key]) => {
+    const { base, curtain, patches } = finish[key];
+    return [base, curtain || "", patches.map((p) => [p.material, p.w, p.h, p.n, p.area, p.curtain || ""])];
+  }));
+  return plain(before) !== plain(after);
+}
+
+// What "After" adds to "Before": new surface materials, extra pieces and curtains.
+// `pieces` is null where a whole surface is covered. `door` is the opening: {wall, area}.
+function treatmentList(areas, before, after, door) {
+  const rows = [];
+  for (const [key] of SURFACES) {
+    const was = before[key], now = after[key];
+    const used = now.patches.reduce((sum, p) => sum + p.area, 0) + (door && door.wall === key ? door.area : 0);
+    const whole = Math.max(0, areas[key] - used);
+    if (now.base !== was.base) rows.push({ key, material: now.base, replaces: was.base, area: whole, pieces: null });
+    if (now.curtain && now.curtain !== was.curtain) rows.push({ key, material: now.curtain, over: now.base, area: whole, pieces: null });
+    const count = (patches, field) => {
+      const groups = new Map();
+      for (const p of patches) {
+        if (!p[field]) continue;
+        const id = [p[field], field === "curtain" ? p.material : "", p.w, p.h].join("|");
+        const group = groups.get(id) || { material: p[field], over: field === "curtain" ? p.material : undefined, size: p.area / p.n || 0, n: 0 };
+        group.n += p.n;
+        groups.set(id, group);
+      }
+      return groups;
+    };
+    for (const field of ["material", "curtain"]) {
+      const old = count(was.patches, field);
+      for (const [id, { material, over, size, n }] of count(now.patches, field)) {
+        const extra = n - (old.get(id)?.n || 0);
+        if (extra > 0) rows.push({ key, material, over, area: size * extra, pieces: extra });
+      }
+    }
+  }
+  return rows.filter((row) => row.area > 0.005);
 }
 
 const sabine = (volume, A) => (A > 0 ? 0.16 * volume / A : null);
@@ -127,5 +244,5 @@ function analyse(room, finish, method, door, open = 0, riser, people = 0) {
     riserArea ? [{ material: riserMaterial(riser, finish), area: riserArea }] : []);
   PERSON.forEach((each, i) => (totals[i] += people * each));
   const rt = totals.map((A) => (method === "eyring" ? eyring(volume, surface, A) : sabine(volume, A)));
-  return { areas, surface, volume, absorption: totals, rt, overflow };
+  return { areas, surface, volume, absorption: totals, rt, overflow, misfit: misfits(room, finish, riser) };
 }

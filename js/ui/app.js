@@ -14,6 +14,12 @@ const state = {
 };
 
 let latest = null; // last results, used by the report
+let seenBefore = {}; // the "Before" room as last drawn, to pass its changes on to "After"
+
+function syncAfter() {
+  if (seenBefore.source === state.before) followBefore(seenBefore.copy, state.before, state.after);
+  seenBefore = { source: state.before, copy: structuredClone(state.before) };
+}
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 2) => (v === null ? "—" : v.toFixed(d));
 const PLOT = [1, 2, 3, 4, 5]; // 250 Hz – 4 kHz, as in the spreadsheet chart
@@ -27,13 +33,23 @@ function alphaBars(key) {
     `<div><span style="height:${Math.min(1, v) * 36 + 1}px"></span><b>${v.toFixed(2)}</b><small>${bandName(BANDS[i])}</small></div>`).join("")}</div>`;
 }
 
-// Is this extra material also in the "Before" room?
-const wasThere = (key, patch) => state.before[key].patches.some((p) => p.material === patch.material && Math.abs(p.area - patch.area) < 0.01);
+// Badge for an extra material in the "After" room, compared with the "Before" room.
+const badge = (key, patch) => {
+  const same = state.before[key].patches.filter((p) => p.material === patch.material && Math.abs(p.area - patch.area) < 0.01);
+  return !same.length ? "Added" : same.some((p) => p.curtain === patch.curtain) ? "Already there" : "Curtain changed";
+};
 
 const materialButton = (role, material, what) => `
   <button type="button" class="pick" data-role="${role}" aria-label="${what}: ${escapeHtml(MATERIALS[material][0])}. Change">
     ${swatch(material)}<span>${escapeHtml(MATERIALS[material][0])}</span><small>Change</small>
   </button>`;
+
+// Glass on a wall can have a curtain in front of it.
+const curtainSelect = (key, item, material) => (key === "floor" || key === "ceiling" || !isGlass(material) ? "" : `
+  <label class="over">Curtain over this glass<select data-role="curtain">
+    <option value="">No curtain</option>
+    ${Object.keys(MATERIALS).filter(isCurtain).map((c) => `<option value="${c}"${item.curtain === c ? " selected" : ""}>${escapeHtml(MATERIALS[c][0])}</option>`).join("")}
+  </select></label>`);
 
 function renderInspector() {
   const key = state.selected;
@@ -50,17 +66,19 @@ function renderInspector() {
     ${changed ? `<p class="muted">Before it was: ${escapeHtml(MATERIALS[state.before[key].base][0])}</p>` : ""}
     ${alphaBars(surface.base)}
     <p class="muted">Absorption coefficient α by frequency (Hz)</p>
+    ${curtainSelect(key, surface, surface.base)}
 
     <h3>On top of this ${noun}</h3>
     ${surface.patches.length ? "" : `<p class="muted">Nothing is attached. The whole ${noun} is bare.</p>`}
     ${surface.patches.map((p, i) => `
       <div class="patch" data-index="${i}">
-        ${after ? `<span class="badge ${wasThere(key, p) ? "" : "new"}">${wasThere(key, p) ? "Already there" : "Added"}</span>` : ""}
+        ${after ? `<span class="badge ${badge(key, p) === "Already there" ? "" : "new"}">${badge(key, p)}</span>` : ""}
         ${materialButton("material", p.material, "Extra material")}
         <div class="size">
           ${[["w", "Width (m)"], ["h", noun === "wall" ? "Height (m)" : "Length (m)"], ["n", "Pieces"]].map(([role, text]) =>
             `<label>${text}<input data-role="${role}" type="number" min="0" step="${role === "n" ? 1 : 0.05}" inputmode="decimal" value="${p[role]}"></label>`).join("")}
         </div>
+        ${curtainSelect(key, p, p.material)}
         <span class="total">= ${fmt(p.area)} m²</span>
         <button type="button" data-role="remove" aria-label="Remove ${escapeHtml(MATERIALS[p.material][0])}">Remove</button>
       </div>`).join("")}
@@ -79,7 +97,7 @@ function renderInspector() {
 
 // Legend of the materials present in the room being shown.
 function renderSwatches() {
-  const used = new Set(Object.values(state[state.editing]).flatMap((s) => [s.base, ...s.patches.map((p) => p.material)]));
+  const used = new Set(Object.values(state[state.editing]).flatMap((s) => [s.base, s.curtain, ...s.patches.flatMap((p) => [p.material, p.curtain])]).filter(Boolean));
   $("swatches").innerHTML = [...used].map((material) => swatch(material) + `<span>${escapeHtml(MATERIALS[material][0])}</span>`)
     .map((html) => `<div>${html}</div>`).join("");
 }
@@ -98,12 +116,20 @@ function renderRoom() {
 }
 
 function overflowWarning(before, after) {
-  const bad = [...new Set([...before.overflow, ...after.overflow])];
-  return bad.length ? `Extra material is larger than the surface (${bad.map(label).join(", ")}). Results are not reliable.` : "";
+  const list = (field) => [...new Set([...before[field], ...after[field]])];
+  const over = list("overflow"), misfit = list("misfit").filter((key) => !over.includes(key));
+  const text = [
+    over.length ? `Extra material is larger than the surface (${over.map(label).join(", ")}).` : "",
+    misfit.length ? `Pieces do not fit on: ${misfit.map(label).join(", ")} (too wide, too tall or too many).` : "",
+  ].filter(Boolean).join(" ");
+  return text && `${text} Results are not reliable.`;
 }
 
 function renderResults() {
   const { room } = state;
+  syncAfter();
+  const treated = isTreated(state.before, state.after);
+  document.body.classList.toggle("untreated", !treated);
   // Rule of thumb: Sabine while the treated room absorbs little on average, Eyring above 20%.
   // The same formula is used for before and after so the two can be compared.
   const probe = analyse(room, state.after, "sabine", state.door, state.open, state.riser);
@@ -130,7 +156,9 @@ function renderResults() {
   const count = state.people;
   const full = count && Object.fromEntries(["before", "after"].map((key) =>
     [key, analyse(room, state[key], method, state.door, state.open, state.riser, count)]));
-  latest = { method, mean, before, after, full, people: count, target, warning: overflowWarning(before, after) };
+  const clash = [...new Set([...curtainClash(state.before), ...curtainClash(state.after)])];
+  const note = clash.length ? `Items on a wall with a curtain (${clash.map(label).join(", ")}) cannot hang on the curtain. The picture and numbers treat them as in front of it.` : "";
+  latest = { method, mean, before, after, full, people: count, target, treated, note, warning: overflowWarning(before, after) };
 
   $("roomStats").textContent = `Volume ${fmt(before.volume)} m³ · total surface ${fmt(before.surface)} m²`;
 
@@ -142,41 +170,51 @@ function renderResults() {
   const bare = total - doorArea - state[state.editing][state.selected].patches.reduce((sum, p) => sum + p.area, 0);
   $("areaNote").textContent = over ? `${fmt(total)} m² — attached items are larger than this`
     : `${fmt(total)} m² in total · ${fmt(bare)} m² still bare${doorArea ? ` · door ${fmt(doorArea)} m²` : ""}`;
-  if (!over && layoutSurface(room, state[state.editing], state.selected, state.door, state.k, state.riser).crowded) {
+  const misfit = !over && current.misfit.includes(state.selected);
+  if (misfit) $("areaNote").textContent += " · some pieces are too wide, too tall or too many to fit";
+  else if (!over && layoutSurface(room, state[state.editing], state.selected, state.door, state.k, state.riser).crowded) {
     $("areaNote").textContent += " · not enough free space, so some items are drawn overlapping";
   }
-  $("areaNote").classList.toggle("error", over);
-  if (latest.warning) $("error").textContent = latest.warning;
+  const clashing = curtainClash(state[state.editing]).includes(state.selected);
+  if (clashing) $("areaNote").textContent += " · items cannot hang on a curtain: remove them or the curtain";
+  $("areaNote").classList.toggle("error", over || misfit || clashing);
+  $("error").textContent = latest.warning || latest.note;
 
   const a = after.rt[2], b = before.rt[2];
-  $("headline").innerHTML = `<span>${fmt(b)}</span> → <strong>${fmt(a)} s</strong>`;
-  // With items larger than their surface the numbers mean nothing, so they are not judged.
-  const result = latest.warning ? "" : verdict(a, target[2]);
-  const status = latest.warning ? "Not reliable: items are larger than the surface."
-    : { high: "Still too reverberant.", low: "Too dry.", ok: "Within the recommended range.", "": "Cannot be calculated." }[result];
+  const old = (text) => `<span class="before">${text}</span>`, fresh = (text) => `<strong class="after">${text}</strong>`;
+  const headline = treated ? `${old(fmt(b))} → ${fresh(`${fmt(a)} s`)}` : old(`${fmt(b)} s`);
+  $("headline").innerHTML = headline;
+  // With items that do not fit on their surface the numbers mean nothing, so they are not judged.
+  const result = latest.warning ? "" : verdict(treated ? a : b, target[2]);
+  const status = latest.warning ? "Not reliable: some items do not fit on their surface."
+    : { high: `${treated ? "Still too" : "Too"} reverberant.`, low: "Too dry.", ok: "Within the recommended range.", "": "Cannot be calculated." }[result];
   const diff = a === null || b === null ? null : Math.round((a - b) * 100) / 100;
-  const change = diff === null ? "" : diff === 0 ? " No meaningful change." : ` Change: ${diff > 0 ? "+" : ""}${fmt(diff)} s.`;
+  const change = !treated ? "Change materials under After to see a treatment."
+    : diff === null ? "" : diff === 0 ? "No meaningful change." : `Change: ${diff > 0 ? "+" : ""}${fmt(diff)} s.`;
   const tone = result === "ok" ? "ok" : "off";
-  $("status").textContent = `After: ${status}`;
+  $("status").textContent = `${treated ? "After" : "Before"}: ${status}`;
   $("status").className = `status ${tone}`;
-  $("sticky").innerHTML = `<span>RT60 at 500 Hz</span><b>${fmt(b)} → ${fmt(a)} s</b><span class="status ${tone}">${status}</span>`;
+  $("sticky").innerHTML = `<span>RT60 at 500 Hz</span><b>${headline}</b><span class="status ${tone}">${status}</span>`;
   for (const button of $("examples").querySelectorAll("[data-k]")) button.setAttribute("aria-pressed", Number(button.dataset.k) === state.k);
-  $("verdictText").textContent = `${change.trim()} Target ${fmt(low)}–${fmt(high)} s.`;
+  $("verdictText").textContent = `${change} Target ${fmt(low)}–${fmt(high)} s.`;
 
   const judge = (rt) => (latest.warning ? "" : { high: " (too reverberant)", low: " (too dry)", ok: " (in range)", "": "" }[verdict(rt, target[2])]);
-  const row = (name, x, y, note = "") => `<tr><th scope="row">${name}</th><td>${fmt(x)} s</td><td>${fmt(y)} s${note}</td></tr>`;
-  $("fullText").innerHTML = `<table class="full"><thead><tr><th></th><th>Before</th><th>After</th></tr></thead><tbody>` +
+  const row = (name, x, y) => `<tr><th scope="row">${name}</th><td class="before">${fmt(x)} s${treated ? "" : judge(x)}</td>` +
+    `${treated ? `<td class="after">${fmt(y)} s${name === "Empty room" ? "" : judge(y)}</td>` : ""}</tr>`;
+  $("fullText").innerHTML = `<table class="full"><thead><tr><th></th><th class="before">Before</th>${treated ? `<th class="after">After</th>` : ""}</tr></thead><tbody>` +
     row("Empty room", b, a) +
-    (full ? row(`${count} ${count === 1 ? "person" : "people"}`, full.before.rt[2], full.after.rt[2], judge(full.after.rt[2])) : "") +
+    (full ? row(`${count} ${count === 1 ? "person" : "people"}`, full.before.rt[2], full.after.rt[2]) : "") +
     `</tbody></table>`;
 
-  drawMini(before.rt, after.rt, target);
+  const none = BANDS.map(() => null);
+  drawMini(before.rt, treated ? after.rt : none, target);
 
   $("table").innerHTML =
     `<tr><th>Hz</th>${PLOT.map((i) => `<th>${bandName(BANDS[i])}</th>`).join("")}</tr>` +
-    [["Before (s)", before.rt], ["After (s)", after.rt], ...(full ? [["After, with people (s)", full.after.rt]] : []), ["Recommended (s)", target],
-     ["A before (m²)", before.absorption], ["A after (m²)", after.absorption]]
-      .map(([name, values]) => `<tr><th>${name}</th>${PLOT.map((i) => `<td>${fmt(values[i], 3)}</td>`).join("")}</tr>`).join("");
+    [["before", "Before (s)", before.rt], ["after", "After (s)", after.rt], ...(full ? [["after", "After, with people (s)", full.after.rt]] : []),
+     ["", "Recommended (s)", target], ["before", "A before (m²)", before.absorption], ["after", "A after (m²)", after.absorption]]
+      .filter(([side]) => treated || side !== "after")
+      .map(([side, name, values]) => `<tr class="${side}"><th>${name}</th>${PLOT.map((i) => `<td>${fmt(values[i])}</td>`).join("")}</tr>`).join("");
 
   // Curtain control: only when the room being shown has a curtain.
   const shown = state[state.editing];
@@ -187,8 +225,11 @@ function renderResults() {
     $("curtainNote").textContent = `500 Hz (${state.editing}): closed ${at(0)} s · fully open ${at(1)} s`;
   }
 
-  $("methodNote").textContent = `Formula: ${method === "eyring" ? "Eyring" : "Sabine"}, ${state.choice === "auto" ? "chosen automatically" : "chosen by you under Advanced"}. ` +
-    `The treated room absorbs ${Math.round(mean * 100)}% of the sound each time it hits a surface (average at 500 Hz); Automatic uses Eyring above 20%.`;
+  const named = (id) => (id === "eyring" ? "Eyring" : "Sabine");
+  $("methodNote").textContent = `Formula: ${named(method)}, ${state.choice === "auto" ? "chosen automatically" : "chosen by you under Advanced"}. ` +
+    `Sabine suits rooms with little sound-absorbing material. Eyring suits well-treated rooms. ` +
+    `Here the ${treated ? "treated " : ""}room's surfaces absorb ${Math.round(mean * 100)}% of the sound on average (500 Hz), ` +
+    `so Automatic ${state.choice === "auto" ? "uses" : "would use"} ${named(Math.round(mean * 100) > 20 ? "eyring" : "sabine")} (Eyring above 20%).`;
 
   const covering = riserMaterial(state.riser, state[state.editing]);
   $("riserPick").innerHTML = `${swatch(covering)}<span>${escapeHtml(MATERIALS[covering][0])}${state.riser.material ? "" : " (same as the floor)"}</span><small>Change</small>`;
@@ -202,7 +243,7 @@ function renderResults() {
       ? `Counted: ${fmt(size.depth)} m deep, ${fmt(size.height)} m high. Steps without a depth or height, or beyond the room limit, are left out.` : "";
 
   renderRoom();
-  drawChart(before.rt, after.rt, target);
+  drawChart(before.rt, treated ? after.rt : none, target);
 }
 
 function refresh() {
@@ -230,6 +271,7 @@ function drawMini(before, after, target) {
   if (Math.abs(top - bottom) < 13) [top, bottom] = [(top + bottom) / 2 - 7, (top + bottom) / 2 + 7];
   for (const [series, name, color, dash, at] of [[before, "Before", "var(--before)", "5 4", top], [after, "After", "var(--after)", "", bottom]]) {
     const line = points(series);
+    if (!line.length) continue;
     out += `<polyline points="${line.map(([px, py]) => `${px},${py}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"/>`;
     out += line.map(([px, py, i]) => `<circle cx="${px}" cy="${py}" r="${i === 2 ? 5 : 2.5}" fill="${color}"/>`).join("");
     out += `<text x="${m.l - 8}" y="${at + 4}" text-anchor="end" style="fill:${color}">${name}</text>`;
@@ -267,7 +309,7 @@ function drawChart(before, after, target) {
     const px = e.clientX - svg.getBoundingClientRect().left;
     const n = PLOT.map((_, k) => k).reduce((a, b) => (Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a));
     const i = PLOT[n], tip = $("tip");
-    tip.innerHTML = `<b>${bandName(BANDS[i])} Hz</b><br>Before ${fmt(before[i])} s<br>After ${fmt(after[i])} s<br>Recommended ${fmt(target[i])} s`;
+    tip.innerHTML = `<b>${bandName(BANDS[i])} Hz</b><br>Before ${fmt(before[i])} s${after[i] === null ? "" : `<br>After ${fmt(after[i])} s`}<br>Recommended ${fmt(target[i])} s`;
     tip.hidden = false;
     tip.style.left = `${Math.min(x(n) + 10, W - tip.offsetWidth)}px`;
   };
@@ -356,12 +398,24 @@ function pickMaterial(role, index) {
   const patch = surface.patches[index];
   const title = role === "base" ? `${label(state.selected)}: choose material` : "Choose attached material";
   openPicker(title, role === "base" ? surface.base : patch.material, (material) => {
-    if (role === "base") surface.base = material;
-    else patch.material = material;
+    const item = role === "base" ? surface : patch;
+    item[role === "base" ? "base" : "material"] = material;
+    if (!isGlass(material)) delete item.curtain;
     state.edited = true;
     refresh();
   });
 }
+
+$("inspector").addEventListener("change", (e) => {
+  if (e.target.dataset.role !== "curtain") return;
+  const surface = state[state.editing][state.selected];
+  const row = e.target.closest(".patch");
+  const item = row ? surface.patches[row.dataset.index] : surface;
+  if (e.target.value) item.curtain = e.target.value;
+  else delete item.curtain;
+  state.edited = true;
+  refresh();
+});
 
 $("inspector").addEventListener("click", (e) => {
   if (e.target.id === "copy") {
@@ -430,10 +484,11 @@ function useDemoShape() {
   for (const key of ["width", "length", "height"]) $(key).value = state.room[key];
 }
 
-// Bare room of the current type, to add materials from scratch.
+// Reset: a bare room of the current type and size, to build up from the "Before" side.
 $("blank").addEventListener("click", () => {
   if (!mayReplace()) return;
-  Object.assign(state, blankRoom(), { editing: "after", edited: false });
+  Object.assign(state, blankRoom(), { editing: "before", edited: false, open: 0 });
+  $("open").value = 0;
   state.riser = { steps: [], material: "" };
   renderSteps();
   refresh();
@@ -460,7 +515,7 @@ $("open").addEventListener("input", (e) => {
   renderResults();
 });
 
-$("doorType").innerHTML = DOORS.map((name) => `<option value="${findByName(name)}">${name}</option>`).join("");
+$("doorType").innerHTML = DOORS.map((name) => `<option value="${findByName(name)}">${MATERIALS[findByName(name)][0]}</option>`).join("");
 $("doorType").addEventListener("change", (e) => {
   state.door.material = e.target.value;
   state.edited = true;

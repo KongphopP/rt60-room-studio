@@ -18,7 +18,8 @@ This tool puts the room and the number side by side. You see which surfaces are 
 
 - **Before and after comparison** from 250 Hz to 4 kHz, as a chart and a table
 - **3D room view:** rotate it and tap a surface to change its material
-- **Example rooms:** meeting room, home theatre and classroom, or start blank
+- **Example rooms:** meeting room, home theatre and classroom, or reset to an empty room
+- **Before and After:** changes to Before carry into After until After is treated differently; After results appear once something is changed
 - **Material picker** with categories and search, plus your own materials (saved in the browser only)
 - **Riser** of up to three steps for home theatres and classrooms
 - **Empty room compared with a full one**
@@ -89,6 +90,8 @@ One test compares Python with `js/core/calc.js` on 512 rooms. It needs a JavaScr
 - **Rectangular rooms only;** air absorption is ignored.
 - **Material data is not verified.** Absorption coefficients were collected from lecturers, books and websites, and individual sources are not recorded. Check manufacturer data before design work. The exception is the 9, 12 and 15 mm gypsum boards, which all use the plasterboard ceiling values from the [pyroomacoustics materials database](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html).
 - **Furniture and screen** in the 3D view are for scale only; their absorption is not counted.
+- **The glass door is an estimate.** It uses the values of 6 mm glass.
+- **A curtain added to glass is the same size as the glass.** Gathered open, it still covers a quarter of it.
 - **One door per room.** An open curtain is assumed to gather to 25% of its closed area.
 
 ## Background

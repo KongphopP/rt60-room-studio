@@ -2,14 +2,14 @@
   color-scheme: light;
   --page: #ffffff; --card: #f5f5f7; --field: #ffffff; --line: #e3e3e8; --edge: #a1a1a6;
   --text: #1d1d1f; --muted: #6e6e73; --accent: var(--text);
-  --before: #257de0; --after: #f47230; --absorb: #0b7a68; --bad: #c62f30;
+  --before: #257de0; --after: #f47230; --before-text: #1663c0; --after-text: #b84a0c; --absorb: #0b7a68; --bad: #c62f30;
   --seg: #e8e8ed; --seg-on: #ffffff; --selected: #e8f2fd;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --page: #000000; --card: #1c1c1e; --field: #2c2c2e; --line: #3a3a3c; --edge: #6e6e73;
   --text: #f5f5f7; --muted: #a1a1a6; --accent: var(--text);
-  --before: #4d9bf0; --after: #ff8a4c; --absorb: #2fae97; --bad: #ff6b6b;
+  --before: #4d9bf0; --after: #ff8a4c; --before-text: #6cb0ff; --after-text: #ff9d66; --absorb: #2fae97; --bad: #ff6b6b;
   --seg: #2c2c2e; --seg-on: #636366; --selected: #10324f;
 }
 .seg.theme { background: var(--seg); font-size: 13px; }
@@ -149,6 +149,7 @@ button.link { background: none; color: var(--accent); border-radius: 6px; }
 .patch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
 .patch .size { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; font-size: 12px; }
 .patch .size label { margin: 0; }
+.patch .over { width: 100%; margin: 0; font-size: 12px; }
 .patch .total { margin-right: auto; font-size: 13px; color: var(--muted); }
 .patch > button[data-role="remove"] { font-size: 13px; color: var(--bad); }
 .badge { width: 100%; font-size: 12px; color: var(--muted); }
@@ -196,13 +197,18 @@ button.primary { flex: none; margin-top: 8px; padding: 12px; font-weight: 600; b
 .riser p { margin: 0; }
 .riser p:empty, .riser [hidden] { display: none; }
 
+/* Before is blue and After is orange everywhere a number is shown. */
+.big .before, .sticky .before, .full .before, tr.before, #report .before { color: var(--before-text); }
+.big .after, .sticky .after, .full .after, tr.after, #report .after { color: var(--after-text); }
+.untreated .after-key { display: none; }
+
 /* Report: always black on white, whatever the screen appearance is. */
 @page { margin: 14mm; }
 @media print {
   :root, :root[data-theme="dark"] {
     color-scheme: light;
     --page: #ffffff; --card: #ffffff; --field: #ffffff; --line: #d8d8dd; --edge: #8e8e93;
-    --text: #1d1d1f; --muted: #55555a; --before: #257de0; --after: #f47230;
+    --text: #1d1d1f; --muted: #55555a; --before: #257de0; --after: #f47230; --before-text: #1663c0; --after-text: #b84a0c;
   }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body > header, body > main, body > dialog { display: none !important; }

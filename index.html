@@ -33,12 +33,12 @@
       <button data-example="demo" data-k="4">Meeting room</button>
       <button data-example="demo" data-k="5">Home theatre</button>
       <button data-example="demo" data-k="6">Classroom</button>
-      <button type="button" id="blank" class="link">Start blank</button>
+      <button type="button" id="blank">Reset to empty room</button>
     </section>
 
     <section class="card verdict">
       <div>
-        <small>RT60 at 500 Hz · before → after</small>
+        <small>RT60 at 500 Hz · before<span class="after-key"> → after</span></small>
         <div class="big" id="headline"></div>
         <div id="status" class="status"></div>
         <div id="verdictText" class="muted"></div>
@@ -122,7 +122,7 @@
         </details>
         <div class="legend">
           <span><i class="k before"></i>Before</span>
-          <span><i class="k after"></i>After</span>
+          <span class="after-key"><i class="k after"></i>After</span>
           <span><i class="k target"></i>Recommended (±20%)</span>
         </div>
         <div class="chart-wrap">

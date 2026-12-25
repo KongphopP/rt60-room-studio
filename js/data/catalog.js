@@ -70,6 +70,8 @@ MATERIALS.g66 = ["Curtain, velour, 50% gathered", "Curtain, velour, 50% gathered
 MATERIALS.g68 = ["Door, acoustic steel", "Door, acoustic steel", [0.35, 0.39, 0.44, 0.49, 0.54, 0.57], "wood", "Doors"];
 MATERIALS.g70 = ["Door, hollow wood", "Door, hollow wood", [0.3, 0.25, 0.15, 0.1, 0.1, 0.07], "wood", "Doors"];
 MATERIALS.g69 = ["Door, solid timber", "Door, solid timber", [0.14, 0.1, 0.06, 0.08, 0.1, 0.1], "wood", "Doors"];
+// No separate data for a glazed door: it borrows the values of 6 mm glass (g94).
+MATERIALS.doorglass = ["Door, glass, 6 mm (estimate)", "Door, glass, 6 mm (estimate)", [0.1, 0.06, 0.04, 0.03, 0.02, 0.02], "glass", "Doors"];
 MATERIALS.g72 = ["Carpet, 6 mm, closed-cell foam underlay", "Carpet, 6 mm, closed-cell foam underlay", [0.03, 0.09, 0.25, 0.31, 0.33, 0.44], "carpet", "Floors and carpet"];
 MATERIALS.g73 = ["Carpet, 6 mm, open-cell foam underlay", "Carpet, 6 mm, open-cell foam underlay", [0.03, 0.09, 0.2, 0.54, 0.7, 0.72], "carpet", "Floors and carpet"];
 MATERIALS.g74 = ["Carpet, 9 mm, felt underlay", "Carpet, 9 mm, felt underlay", [0.08, 0.08, 0.3, 0.6, 0.75, 0.8], "carpet", "Floors and carpet"];

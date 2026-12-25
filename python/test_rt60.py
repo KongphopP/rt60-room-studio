@@ -84,6 +84,14 @@ def random_case(rng):
         item = {"material": pick(), "area": round(rng.uniform(0, 8), 2)}
         if rt60.is_curtain(item["material"]) and rng.random() < 0.5:
             item["behind"] = {"material": pick(), "area": round(rng.uniform(0, 4), 2)}
+        elif not rt60.is_curtain(item["material"]) and rng.random() < 0.2:
+            item["curtain"] = rng.choice(curtains)
+        return item
+
+    def surface():
+        item = {"base": pick(), "patches": [patch() for _ in range(rng.randint(0, 3))]}
+        if not rt60.is_curtain(item["base"]) and rng.random() < 0.2:
+            item["curtain"] = rng.choice(curtains)
         return item
 
     steps = [{"depth": round(rng.uniform(0, 4), 2), "height": round(rng.uniform(0, 1), 2)}
@@ -91,8 +99,7 @@ def random_case(rng):
     return {
         "room": {"width": round(rng.uniform(2, 12), 2), "length": round(rng.uniform(2, 15), 2),
                  "height": round(rng.uniform(2, 5), 2)},
-        "finish": {key: {"base": pick(), "patches": [patch() for _ in range(rng.randint(0, 3))]}
-                   for key in rt60.SURFACES},
+        "finish": {key: surface() for key in rt60.SURFACES},
         "method": rng.choice(["sabine", "eyring"]),
         "door": None if rng.random() < 0.3 else {
             "wall": rng.choice(["front", "back", "left", "right"]), "material": pick(),

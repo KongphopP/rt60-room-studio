@@ -43,6 +43,47 @@ near("Concrete room at 500 Hz", empty.rt[2], 0.16 * 60 / (94 * MATERIALS.concret
 const tooBig = finish();
 tooBig.floor.patches.push({ material: "carpet", area: 21 });
 near("Oversized item is flagged", analyse(room, tooBig, "sabine").overflow.includes("floor"), true);
+const wall = { width: 5, length: 4, height: 3 };
+const fits = (...sizes) => {
+  const attached = finish();
+  attached.front.patches = sizes.map(([w, h, n]) => ({ material: "wool50", w, h, n, area: w * h * n }));
+  return !misfits(wall, attached).length;
+};
+near("Low pieces can be stacked", fits([1.5, 1.2, 4]), true);
+near("Too many tall pieces are flagged", fits([1.5, 2.4, 4]), false);
+near("Too wide is flagged", fits([8, 1, 1]), false);
+near("Too tall is flagged", fits([1, 6, 1]), false);
+near("Mixed tall pieces wider than the wall are flagged", fits([1.5, 2.4, 2], [1.6, 2.4, 2]), false);
+near("Turned floor pieces fit", capacity(5, 4, 3, 2, true), 3);
+
+const glazed = finish();
+glazed.front = { base: "glass", curtain: "curtain", patches: [] };
+const at = (open) => analyse(room, glazed, "sabine", undefined, open).absorption[2];
+const concrete = 0.03 * (94 - 15);
+near("Closed curtain hides a glass wall", at(0), concrete + 15 * 0.5);
+near("Open curtain exposes three quarters of the glass", at(1), concrete + 15 * (0.25 * 0.5 + 0.75 * 0.2));
+near("Curtain on glass never overflows", analyse(room, glazed, "sabine", undefined, 1).overflow.length, 0);
+
+const room1 = finish(), treatedRoom = finish();
+treatedRoom.back.patches.push({ material: "wool50", w: 1, h: 1, n: 2, area: 2 });
+const changed = structuredClone(room1);
+changed.right.base = "glass";
+changed.back.patches.push({ material: "carpet", w: 1, h: 1, n: 1, area: 1 });
+followBefore(room1, changed, treatedRoom);
+near("Before base carries to After", treatedRoom.right.base === "glass", true);
+near("Before item carries to After beside the treatment", treatedRoom.back.patches.length, 2);
+followBefore(changed, room1, treatedRoom);
+near("Removing it from Before removes it from After", treatedRoom.back.patches.map((p) => p.material).join() === "wool50", true);
+near("Untreated room is recognised", isTreated(room1, finish()), false);
+near("Treated room is recognised", isTreated(room1, treatedRoom), true);
+const list = treatmentList(surfaceAreas(room), room1, treatedRoom);
+near("Treatment pieces", list[0].pieces, 2);
+near("Treatment area", list[0].area, 2);
+const clashing = finish();
+clashing.back = { base: "glass", curtain: "curtain", patches: [{ material: "wool50", area: 1 }] };
+near("Panel on a curtain wall is flagged", curtainClash(clashing).includes("back"), true);
+clashing.back.patches = [{ material: "glass", area: 1 }];
+near("Window behind a curtain is not flagged", curtainClash(clashing).length, 0);
 
 document.getElementById("out").textContent = failed.length
   ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;

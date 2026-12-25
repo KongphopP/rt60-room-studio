@@ -108,19 +108,28 @@ def open_curtains(areas, finish, opened, door=None):
     """The finish with curtains opened by `opened` (0 = closed, 1 = fully open).
 
     Uncovered area shows the window behind the curtain, if any, otherwise the
-    surface material. `door` is the opening: {"wall", "area", "material"}.
+    surface material. A "curtain" set on glass covers exactly that glass.
+    `door` is the opening: {"wall", "area", "material"}.
     """
     cover = 1 - (1 - GATHERED) * opened
     result = {}
     for key in SURFACES:
         base, patches = finish[key]["base"], finish[key]["patches"]
+        curtain = finish[key].get("curtain")
+        used = sum(p["area"] for p in patches)
+        used += door["area"] if door and door["wall"] == key else 0
         if is_curtain(base):  # a whole-surface curtain hangs in front of concrete
-            used = sum(p["area"] for p in patches)
-            used += door["area"] if door and door["wall"] == key else 0
             patches = [*patches, {"material": base, "area": max(0, areas[key] - used)}]
             base = "concrete"
+        elif curtain:  # over a whole glass wall
+            patches = [*patches, {"material": curtain, "area": max(0, areas[key] - used)}]  # gathered below
         shown = []
         for p in patches:
+            if p.get("curtain"):
+                area = p["area"] * cover
+                shown += [{"material": p["curtain"], "area": area},
+                          {"material": p["material"], "area": p["area"] - area}]
+                continue
             if not is_curtain(p["material"]):
                 shown.append(p)
                 continue

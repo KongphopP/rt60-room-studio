@@ -99,7 +99,7 @@ function layoutSurface(room, finish, key, door, use, riser) {
   };
   const pieces = [];
   let crowded = false;
-  const place = (material, wanted, behind) => {
+  const place = (material, wanted, behind, curtain) => {
     // A curtain on a wall stays where its window is; the riser is drawn in front of its lower part.
     const obstacles = !flat && isCurtain(material) ? taken.slice(stepBoxes) : taken;
     let spot = freeSpot(wanted, obstacles, lu, lv);
@@ -115,13 +115,13 @@ function layoutSurface(room, finish, key, door, use, riser) {
     if (!spot) crowded = true;
     const box = spot || wanted;
     taken.push(box);
-    pieces.push({ material, box, behind });
+    pieces.push({ material, box, behind, curtain });
   };
   const { patches } = finish[key];
   for (const patch of patches.filter((p) => p.boxes)) {
     const behind = isCurtain(patch.material) && patch.behind?.boxes
       ? { material: patch.behind.material, boxes: patch.behind.boxes.map(fit) } : null;
-    for (const box of patch.boxes.map(fit)) if (box[2] > 0 && box[3] > 0) place(patch.material, box, behind);
+    for (const box of patch.boxes.map(fit)) if (box[2] > 0 && box[3] > 0) place(patch.material, box, behind, patch.curtain);
   }
   // Items without a fixed position start side by side, then move if something is already there.
   const loose = patches.filter((p) => !p.boxes).flatMap((p) => Array.from({ length: Math.min(p.n, 20) }, () => p));
@@ -130,7 +130,7 @@ function layoutSurface(room, finish, key, door, use, riser) {
   for (const p of loose) {
     const w = Math.min(p.w, lu), h = Math.min(p.h, lv);
     const centre = flat ? lv / 2 : within(1.5, h, lv);
-    if (w > 0 && h > 0) place(p.material, [within(u + w / 2, w, lu), centre, w, h]);
+    if (w > 0 && h > 0) place(p.material, [within(u + w / 2, w, lu), centre, w, h], null, p.curtain);
     u += w + Math.max(0, gap);
   }
   return { pieces, crowded };
@@ -185,10 +185,11 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
     return quad(key, clamp((cu - bw / 2) / lu), clamp((cu + bw / 2) / lu), clamp((cv - bh / 2) / lv), clamp((cv + bh / 2) / lv));
   };
   const { start: doorStart, end: doorEnd, width: doorWidth, height: doorHeight, base: doorBase } = doorPlace(room, door, riser);
+  const glazed = MATERIALS[door.material][3] === "glass";
   const drawDoor = () => {
     const [kx, ky] = project(FACES[door.wall].at(doorEnd - doorWidth * 0.15, doorBase + doorHeight * 0.48, a, b, c));
-    return `<polygon points="${quad(door.wall, doorStart, doorEnd, doorBase, doorBase + doorHeight)}" fill="#8a5a36" stroke="#3f2715" stroke-width="3"/>` +
-      `<polygon points="${quad(door.wall, doorStart + doorWidth * 0.15, doorEnd - doorWidth * 0.28, doorBase + doorHeight * 0.1, doorBase + doorHeight * 0.9)}" fill="none" stroke="#b98a62" stroke-width="2"/>` +
+    return `<polygon points="${quad(door.wall, doorStart, doorEnd, doorBase, doorBase + doorHeight)}" fill="${glazed ? "#a9d3e6" : "#8a5a36"}" stroke="${glazed ? "#4d6b7a" : "#3f2715"}" stroke-width="3"/>` +
+      `<polygon points="${quad(door.wall, doorStart + doorWidth * 0.15, doorEnd - doorWidth * 0.28, doorBase + doorHeight * 0.1, doorBase + doorHeight * 0.9)}" fill="none" stroke="${glazed ? "#ffffff" : "#b98a62"}" stroke-width="2"/>` +
       `<circle cx="${kx}" cy="${ky}" r="4" fill="#f1d27a" stroke="#3f2715"/>`;
   };
   const visible = Object.keys(FACES).filter((key) => facing(key, view) > 0.02);
@@ -201,16 +202,19 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
     if (!hidden) {
       out += `<g data-surface="${key}"><polygon points="${quad(key, 0, 1)}" fill="${fill(key, isCurtain(base) ? "concrete" : base)}" stroke="var(--edge)" stroke-width="1.5"/>`;
       if (isCurtain(base)) out += piece(key, base, 0, 1, 0, 1);
+      if (finish[key].curtain) out += piece(key, finish[key].curtain, 0, 1, 0, 1);
       const shade = key === "floor" || key === "ceiling" ? 0 : key === "back" || key === "front" ? 0.05 : 0.12;
       out += `<polygon points="${quad(key, 0, 1)}" fill="var(--text)" opacity="${shade}"/>`;
     }
     // Each extra material is drawn as separate panels whose total size matches its share of the surface.
     const [lu, lv] = extent(key);
-    for (const { material, box: [cu, cv, bw, bh], behind } of layoutSurface(room, finish, key, door, use, riser).pieces) {
+    for (const { material, box: [cu, cv, bw, bh], behind, curtain } of layoutSurface(room, finish, key, door, use, riser).pieces) {
       if (behind) {
         for (const box of behind.boxes) out += `<polygon points="${boxQuad(key, box)}" fill="${fill(key, behind.material)}" stroke="#1d1d1f" stroke-width="2"/>`;
       }
-      out += piece(key, material, (cu - bw / 2) / lu, (cu + bw / 2) / lu, (cv - bh / 2) / lv, (cv + bh / 2) / lv);
+      const sides = [(cu - bw / 2) / lu, (cu + bw / 2) / lu, (cv - bh / 2) / lv, (cv + bh / 2) / lv];
+      out += piece(key, material, ...sides);
+      if (curtain) out += piece(key, curtain, ...sides);
     }
     if (key === "front") {
       const [sw, sh, sv] = screenSize(room, use);
