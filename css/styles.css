@@ -267,3 +267,13 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   input, select, textarea { font-size: 16px; }
   .door label:has(select) { grid-column: 1 / -1; } /* door names get cut off in half a row */
 }
+
+/* How-to tour: dim the page around the highlighted part. */
+.tour-target { position: relative; z-index: 20; outline: 2px solid var(--after); outline-offset: 4px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.4) !important; }
+#tour { position: fixed; z-index: 30; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); padding: 16px 18px; background: var(--field); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 16px 50px rgb(0 0 0 / 0.3); }
+#tour[hidden] { display: none; }
+#tour p { margin: 4px 0 12px; }
+.tour-bar { display: flex; justify-content: space-between; gap: 8px; }
+#tour .tour-next { background: var(--text); border-color: var(--text); color: var(--card); }
+#tour button:disabled { opacity: 0.4; cursor: default; }
+@media print { #tour { display: none; } .tour-target { outline: 0; box-shadow: none !important; } }

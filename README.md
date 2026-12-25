@@ -24,6 +24,7 @@ This tool puts the room and the number side by side. You see which surfaces are 
 - **Riser** of up to three steps for home theatres and classrooms
 - **Empty room compared with a full one**
 - **Printable report** (save as PDF) with room, materials, results and method
+- **How to use** tour that highlights each part of the page in turn (opens by itself on the first visit)
 - Light and dark appearance
 
 ## How it works
@@ -52,7 +53,7 @@ Plain HTML, CSS and JavaScript, with no install and no build step.
 | `js/core/` | Room geometry and RT60 formulas |
 | `js/data/` | Materials, the user's own materials and the example rooms |
 | `js/view/` | 3D view |
-| `js/ui/` | Controls, material picker, report and theme |
+| `js/ui/` | Controls, material picker, report, theme and tour |
 | `css/` | Styles |
 | `check.html` | Checks the formulas, door placement and the material preview. Open it to see PASS or what differs. |
 | `python/` | The same formulas in Python, with tests |
