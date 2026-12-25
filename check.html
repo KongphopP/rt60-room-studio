@@ -130,8 +130,25 @@ near("Lines follow the surface order", lines.map((l) => l.surface).join() === "c
   pick.click();
   near("A tap still chooses", chosen, 1);
   pick.remove();
-  document.getElementById("out").textContent = failed.length
-    ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;
+
+  // Tour: every part it highlights must exist in the real page. The seen flag keeps the tour from opening or being used up.
+  const KEY = "rt60-tour-seen";
+  let seen = null, note = "";
+  try { seen = localStorage.getItem(KEY); localStorage.setItem(KEY, "1"); } catch { /* storage blocked */ }
+  const page = document.createElement("iframe");
+  page.hidden = true;
+  page.src = "index.html";
+  await new Promise((done) => { page.onload = done; document.body.append(page); });
+  if (page.contentDocument) {
+    const steps = page.contentWindow.eval("typeof TOUR === 'object' ? TOUR : []");
+    near("Tour has steps", steps.length > 0, true);
+    for (const [selector] of steps) near(`Tour target ${selector}`, Boolean(page.contentDocument.querySelector(selector)), true);
+  } else note = "\nTour not checked: serve the folder (see README) and open this page again.";
+  page.remove();
+  try { if (seen === null) localStorage.removeItem(KEY); } catch { /* storage blocked */ }
+
+  document.getElementById("out").textContent = (failed.length
+    ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`) + note;
 })();
 </script>
 </body>
