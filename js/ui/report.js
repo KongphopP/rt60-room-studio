@@ -40,7 +40,7 @@ function materialTable(finish) {
     const material = riserMaterial(state.riser, finish);
     rows.push(row(["Riser", escapeHtml(MATERIALS[material][0]), fmt(riserArea), ...MATERIALS[material][2].map((v) => v.toFixed(2))]));
   }
-  return `<table class="mat">${row(["Surface", "Material", "Area (m²)", ...BANDS.map(bandName)], "th")}${rows.join("")}</table>`;
+  return `<table class="mat"><thead>${row(["Surface", "Material", "Area (m²)", ...BANDS.map(bandName)], "th")}</thead><tbody>${rows.join("")}</tbody></table>`;
 }
 
 // What the treatment consists of, for the summary.
@@ -50,11 +50,11 @@ function treatmentTable() {
   const rows = treatmentList(areas, state.before, state.after, { wall: state.door.wall, area: size.width * size.height });
   if (!rows.length) return "<p>No material was added. See the material tables for what changed.</p>";
   const name = (key) => MATERIALS[key][0];
-  return `<p>Treated with:</p><table class="mat">${row(["Surface", "Material", "Area (m²)", "Pieces"], "th")}${rows.map((r) => row([
+  return `<p>Treated with:</p><table class="mat"><thead>${row(["Surface", "Material", "Area (m²)", "Pieces"], "th")}</thead><tbody>${rows.map((r) => row([
     label(r.key),
     escapeHtml(name(r.material) + (r.over ? ` (over ${name(r.over)})` : r.replaces ? ` (replaces ${name(r.replaces)})` : "")),
     fmt(r.area), r.pieces ?? "whole surface",
-  ])).join("")}</table>`;
+  ])).join("")}</tbody></table>`;
 }
 
 function buildReport() {
