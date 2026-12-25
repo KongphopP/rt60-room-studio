@@ -283,9 +283,8 @@ function drawMini(before, after, target) {
   $("gauge").innerHTML = `<svg viewBox="0 0 ${W} ${H}">${out}</svg><p>Shaded: recommended range · frequency in Hz</p>`;
 }
 
-function drawChart(before, after, target) {
-  const svg = $("chart");
-  const W = svg.clientWidth, H = 280, m = { l: 36, r: 14, t: 14, b: 40 };
+function drawChart(before, after, target, svg = $("chart"), W = svg.clientWidth) {
+  const H = 280, m = { l: 36, r: 14, t: 14, b: 40 };
   const values = PLOT.flatMap((i) => [before[i], after[i], target[i] * 1.2]).filter((v) => v !== null);
   const step = [0.25, 0.5, 1, 2, 5, 10, 20].find((s) => Math.max(...values) / s <= 5) || 50;
   const max = Math.ceil(Math.max(...values) / step) * step;

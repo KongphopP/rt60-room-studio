@@ -61,6 +61,18 @@ const openings = (room, doors) => doorList(doors).map((door) => {
 });
 const doorAreaOn = (doors, key) => doorList(doors).reduce((sum, d) => sum + (d.wall === key ? d.area : 0), 0);
 
+// One line per surface and material for the report: its area in each room given, pieces added up.
+function compareAreas(...rooms) {
+  const lines = new Map();
+  rooms.forEach((parts, i) => parts.forEach(({ surface, material, over, area }) => {
+    const id = [surface, material, over].join();
+    if (!lines.has(id)) lines.set(id, { surface, material, over, areas: rooms.map(() => 0) });
+    lines.get(id).areas[i] += area;
+  }));
+  const order = [...SURFACES.map(([key]) => key), "riser"];
+  return [...lines.values()].sort((a, b) => order.indexOf(a.surface) - order.indexOf(b.surface));
+}
+
 // An open curtain is gathered to a quarter of its closed area.
 const GATHERED = 0.25;
 const curtainCover = (open) => 1 - (1 - GATHERED) * open;
