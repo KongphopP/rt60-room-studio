@@ -20,7 +20,7 @@ This tool puts the room and the number side by side. You see which surfaces are 
 - **3D room view:** rotate it and tap a surface to change its material
 - **Example rooms:** meeting room, home theatre and classroom, or reset to an empty room
 - **Before and After:** changes to Before carry into After until After is treated differently; After results appear once something is changed
-- **Material picker** with categories and search, plus your own materials (saved in the browser only)
+- **Material picker** with categories and search, plus your own materials (saved in the browser only); hover or touch and hold a material for a larger sample of its drawn pattern
 - **Riser** of up to three steps for home theatres and classrooms
 - **Empty room compared with a full one**
 - **Printable report** (save as PDF) with room, materials, results and method
@@ -92,7 +92,7 @@ One test compares Python with `js/core/calc.js` on 512 rooms. It needs a JavaScr
 - **Furniture and screen** in the 3D view are for scale only; their absorption is not counted.
 - **The glass door is an estimate.** It uses the values of 6 mm glass.
 - **A curtain added to glass is the same size as the glass.** Gathered open, it still covers a quarter of it.
-- **One door per room.** An open curtain is assumed to gather to 25% of its closed area.
+- **One to four doors per room.** An open curtain is assumed to gather to 25% of its closed area.
 
 ## Background
 

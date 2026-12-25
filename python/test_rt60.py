@@ -75,7 +75,7 @@ class Materials(unittest.TestCase):
 
 
 def random_case(rng):
-    """One room with patches, curtains, a door, a riser and people."""
+    """One room with patches, curtains, doors, a riser and people."""
     keys = list(rt60.MATERIALS)
     curtains = [key for key in keys if rt60.is_curtain(key)]
     pick = lambda: rng.choice(curtains if rng.random() < 0.2 else keys)
@@ -94,6 +94,10 @@ def random_case(rng):
             item["curtain"] = rng.choice(curtains)
         return item
 
+    def door():
+        return {"wall": rng.choice(["front", "back", "left", "right"]), "material": pick(),
+                "width": round(rng.uniform(0.5, 6), 2), "height": round(rng.uniform(1.5, 4), 2)}
+
     steps = [{"depth": round(rng.uniform(0, 4), 2), "height": round(rng.uniform(0, 1), 2)}
              for _ in range(rng.randint(0, 3))]
     return {
@@ -101,9 +105,7 @@ def random_case(rng):
                  "height": round(rng.uniform(2, 5), 2)},
         "finish": {key: surface() for key in rt60.SURFACES},
         "method": rng.choice(["sabine", "eyring"]),
-        "door": None if rng.random() < 0.3 else {
-            "wall": rng.choice(["front", "back", "left", "right"]), "material": pick(),
-            "width": round(rng.uniform(0.5, 6), 2), "height": round(rng.uniform(1.5, 4), 2)},
+        "door": None if rng.random() < 0.3 else [door() for _ in range(rng.randint(1, 3))],
         "opened": rng.choice([0, 0.5, 1, rng.random()]),
         "riser": {"steps": steps, "material": rng.choice(["", pick()])},
         "people": rng.randint(0, 20),

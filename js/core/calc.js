@@ -53,6 +53,14 @@ function doorSize(room, door) {
   return { wallLength, width: Math.min(door.width, wallLength * 0.8), height: Math.min(door.height, room.height) };
 }
 
+// A room can have no door, one door or a list of them.
+const doorList = (doors) => [].concat(doors || []);
+const openings = (room, doors) => doorList(doors).map((door) => {
+  const size = doorSize(room, door);
+  return { wall: door.wall, area: size.width * size.height, material: door.material };
+});
+const doorAreaOn = (doors, key) => doorList(doors).reduce((sum, d) => sum + (d.wall === key ? d.area : 0), 0);
+
 // An open curtain is gathered to a quarter of its closed area.
 const GATHERED = 0.25;
 const curtainCover = (open) => 1 - (1 - GATHERED) * open;
@@ -60,11 +68,11 @@ const curtainCover = (open) => 1 - (1 - GATHERED) * open;
 // The finish as it is with curtains opened by `open` (0 = closed, 1 = fully open).
 // Uncovered area shows the window behind the curtain, if any, otherwise the surface material.
 // A `curtain` set on glass covers exactly that glass: the glass is exposed as the curtain gathers.
-function openCurtains(areas, finish, open, door) {
+function openCurtains(areas, finish, open, doors) {
   return Object.fromEntries(SURFACES.map(([key]) => {
     let { base, patches, curtain } = finish[key];
     const cloth = base;
-    const used = patches.reduce((sum, p) => sum + p.area, 0) + (door && door.wall === key ? door.area : 0);
+    const used = patches.reduce((sum, p) => sum + p.area, 0) + doorAreaOn(doors, key);
     if (isCurtain(base)) { // a whole-surface curtain hangs in front of concrete
       patches = [...patches, { material: cloth, area: Math.max(0, areas[key] - used) }];
       base = "concrete";
@@ -87,15 +95,15 @@ function openCurtains(areas, finish, open, door) {
 const hasCurtain = (finish) => Object.values(finish).some((s) => s.curtain || isCurtain(s.base) || s.patches.some((p) => p.curtain || isCurtain(p.material)));
 
 // Total absorption A (m² sabins) per band. Patches replace part of the base material.
-function absorption(areas, finish, door, extra = []) {
+function absorption(areas, finish, doors, extra = []) {
   const totals = BANDS.map(() => 0);
   const overflow = [];
   for (const [key] of SURFACES) {
     const { base, patches } = finish[key];
     const patched = patches.reduce((sum, p) => sum + p.area, 0);
-    const doorArea = door && door.wall === key ? door.area : 0;
+    const doorArea = doorAreaOn(doors, key);
     if (patched + doorArea > areas[key] + 1e-9) overflow.push(key);
-    const parts = [...patches, { material: base, area: Math.max(0, areas[key] - patched - doorArea) }, { material: door ? door.material : "plywood", area: doorArea }];
+    const parts = [...patches, { material: base, area: Math.max(0, areas[key] - patched - doorArea) }, ...doorList(doors).filter((d) => d.wall === key)];
     for (const part of parts) {
       MATERIALS[part.material][2].forEach((alpha, i) => (totals[i] += part.area * alpha));
     }
@@ -117,13 +125,16 @@ function capacity(W, H, w, h, turn) {
   return best;
 }
 
-// Surfaces whose attached pieces are too wide, too tall or too many to be mounted side by side.
-function misfits(room, finish, riser) {
+// Surfaces whose attached pieces are too wide, too tall or too many to be mounted side by side,
+// and walls whose doors are wider together than the wall.
+function misfits(room, finish, riser, doors) {
   const { depth, height } = riserSize(room, riser);
   return SURFACES.map(([key]) => key).filter((key) => {
     const flat = key === "floor" || key === "ceiling";
     const W = key === "left" || key === "right" ? room.length : room.width;
     const H = flat ? room.length - (key === "floor" ? depth : 0) : room.height - (key === "back" ? height : 0);
+    const doorWidths = doorList(doors).reduce((sum, d) => sum + (d.wall === key ? doorSize(room, d).width : 0), 0);
+    if (doorWidths > W + 1e-9) return true;
     const pieces = finish[key].patches.filter((p) => p.w > 0 && p.h > 0 && p.n > 0);
     const sizes = {};
     for (const p of pieces) {
@@ -183,12 +194,12 @@ function isTreated(before, after) {
 }
 
 // What "After" adds to "Before": new surface materials, extra pieces and curtains.
-// `pieces` is null where a whole surface is covered. `door` is the opening: {wall, area}.
-function treatmentList(areas, before, after, door) {
+// `pieces` is null where a whole surface is covered. `doors` are openings: {wall, area}.
+function treatmentList(areas, before, after, doors) {
   const rows = [];
   for (const [key] of SURFACES) {
     const was = before[key], now = after[key];
-    const used = now.patches.reduce((sum, p) => sum + p.area, 0) + (door && door.wall === key ? door.area : 0);
+    const used = now.patches.reduce((sum, p) => sum + p.area, 0) + doorAreaOn(doors, key);
     const whole = Math.max(0, areas[key] - used);
     if (now.base !== was.base) rows.push({ key, material: now.base, replaces: was.base, area: whole, pieces: null });
     if (now.curtain && now.curtain !== was.curtain) rows.push({ key, material: now.curtain, over: now.base, area: whole, pieces: null });
@@ -236,13 +247,12 @@ const verdict = (rt, target) => (rt === null ? "" : rt > target * 1.2 ? "high" :
 // The riser is covered with its own material, or the floor's if none is chosen.
 const riserMaterial = (riser, finish) => (riser?.material && MATERIALS[riser.material] ? riser.material : finish.floor.base);
 
-function analyse(room, finish, method, door, open = 0, riser, people = 0) {
+function analyse(room, finish, method, doors, open = 0, riser, people = 0) {
   const { areas, riserArea, surface, volume } = roomShape(room, riser);
-  const size = door && doorSize(room, door);
-  const opening = size && { wall: door.wall, area: size.width * size.height, material: door.material };
+  const opening = openings(room, doors);
   const { totals, overflow } = absorption(areas, openCurtains(areas, finish, open, opening), opening,
     riserArea ? [{ material: riserMaterial(riser, finish), area: riserArea }] : []);
   PERSON.forEach((each, i) => (totals[i] += people * each));
   const rt = totals.map((A) => (method === "eyring" ? eyring(volume, surface, A) : sabine(volume, A)));
-  return { areas, surface, volume, absorption: totals, rt, overflow, misfit: misfits(room, finish, riser) };
+  return { areas, surface, volume, absorption: totals, rt, overflow, misfit: misfits(room, finish, riser, doors) };
 }

@@ -104,12 +104,23 @@ def door_size(room, door):
     }
 
 
-def open_curtains(areas, finish, opened, door=None):
+def door_list(doors):
+    """A room can have no door, one door or a list of them."""
+    if not doors:
+        return []
+    return doors if isinstance(doors, list) else [doors]
+
+
+def door_area_on(doors, key):
+    return sum(d["area"] for d in door_list(doors) if d["wall"] == key)
+
+
+def open_curtains(areas, finish, opened, doors=None):
     """The finish with curtains opened by `opened` (0 = closed, 1 = fully open).
 
     Uncovered area shows the window behind the curtain, if any, otherwise the
     surface material. A "curtain" set on glass covers exactly that glass.
-    `door` is the opening: {"wall", "area", "material"}.
+    `doors` are openings: {"wall", "area", "material"}.
     """
     cover = 1 - (1 - GATHERED) * opened
     result = {}
@@ -117,7 +128,7 @@ def open_curtains(areas, finish, opened, door=None):
         base, patches = finish[key]["base"], finish[key]["patches"]
         curtain = finish[key].get("curtain")
         used = sum(p["area"] for p in patches)
-        used += door["area"] if door and door["wall"] == key else 0
+        used += door_area_on(doors, key)
         if is_curtain(base):  # a whole-surface curtain hangs in front of concrete
             patches = [*patches, {"material": base, "area": max(0, areas[key] - used)}]
             base = "concrete"
@@ -140,7 +151,7 @@ def open_curtains(areas, finish, opened, door=None):
     return result
 
 
-def total_absorption(areas, finish, door=None, extra=()):
+def total_absorption(areas, finish, doors=None, extra=()):
     """Total absorption A (m2 sabins) per band. Patches replace part of the base.
 
     Returns (totals, overflow), where overflow lists the surfaces whose patches
@@ -150,13 +161,12 @@ def total_absorption(areas, finish, door=None, extra=()):
     for key in SURFACES:
         base, patches = finish[key]["base"], finish[key]["patches"]
         patched = sum(p["area"] for p in patches)
-        door_area = door["area"] if door and door["wall"] == key else 0
+        door_area = door_area_on(doors, key)
         if patched + door_area > areas[key] + 1e-9:
             overflow.append(key)
         parts += patches
         parts.append({"material": base, "area": max(0, areas[key] - patched - door_area)})
-        if door_area:
-            parts.append({"material": door["material"], "area": door_area})
+        parts += [d for d in door_list(doors) if d["wall"] == key]
     parts += extra
     totals = [0.0] * len(BANDS)
     for part in parts:
@@ -194,10 +204,10 @@ def verdict(rt, target):
 def analyse(room, finish, method="sabine", door=None, opened=0, riser=None, people=0):
     shape = room_shape(room, riser)
     areas, surface, volume = shape["areas"], shape["surface"], shape["volume"]
-    opening = None
-    if door:
-        size = door_size(room, door)
-        opening = {"wall": door["wall"], "area": size["width"] * size["height"], "material": door["material"]}
+    opening = []
+    for d in door_list(door):
+        size = door_size(room, d)
+        opening.append({"wall": d["wall"], "area": size["width"] * size["height"], "material": d["material"]})
     extra = []
     if shape["riser_area"]:
         # The riser has its own material, or the floor's if none is chosen.

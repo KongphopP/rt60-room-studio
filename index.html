@@ -85,19 +85,8 @@
           <button type="button" class="link" id="riserSame" hidden>Use the floor material</button>
           <p class="muted" id="riserNote"></p>
         </fieldset>
-        <div class="door">
-          <label>Door on
-            <select id="door">
-              <option value="front">Front wall</option>
-              <option value="back">Back wall</option>
-              <option value="left">Left wall</option>
-              <option value="right">Right wall</option>
-            </select>
-          </label>
-          <label>Door type<select id="doorType"></select></label>
-          <label>Door width (m)<input id="doorWidth" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
-          <label>Door height (m)<input id="doorHeight" type="number" min="0.1" step="0.05" inputmode="decimal"></label>
-        </div>
+        <div id="doors"></div>
+        <button type="button" id="doorAdd">+ Add door</button>
       </section>
 
       <section class="card inspector">
@@ -163,6 +152,7 @@
   <script src="js/view/furniture.js"></script>
   <script src="js/ui/app.js"></script>
   <script src="js/ui/picker.js"></script>
+  <script src="js/ui/preview.js"></script>
   <script src="js/ui/report.js"></script>
 </body>
 </html>

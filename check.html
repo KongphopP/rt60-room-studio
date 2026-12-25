@@ -85,6 +85,12 @@ near("Panel on a curtain wall is flagged", curtainClash(clashing).includes("back
 clashing.back.patches = [{ material: "glass", area: 1 }];
 near("Window behind a curtain is not flagged", curtainClash(clashing).length, 0);
 
+const door = { wall: "back", width: 1, height: 2, material: "plywood" };
+const one = analyse(room, finish(), "sabine", door), two = analyse(room, finish(), "sabine", [door, door]);
+near("A second door adds as much as the first", two.absorption[2] - one.absorption[2], one.absorption[2] - empty.absorption[2]);
+near("A list of one door equals one door", analyse(room, finish(), "sabine", [door]).absorption[2], one.absorption[2]);
+near("Doors wider than the wall are flagged", analyse(room, finish(), "sabine", [{ ...door, width: 3 }, { ...door, width: 3 }]).misfit.includes("back"), true);
+
 document.getElementById("out").textContent = failed.length
   ? `FAIL (${failed.length} of ${count})\n${failed.join("\n")}` : `PASS (${count} checks)`;
 </script>

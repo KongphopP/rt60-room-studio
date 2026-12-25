@@ -141,6 +141,9 @@ button.link { background: none; color: var(--accent); border-radius: 6px; }
 .bands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .bands label { margin: 0; }
 .door { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#doors .door { padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
+.door-title { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.door-title button { min-width: 44px; min-height: 44px; }
 .inspector h3 { font-size: 14px; margin: 18px 0 8px; }
 .pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: 12px; }
 .pick span { flex: 1; min-width: 0; }
@@ -201,6 +204,13 @@ button.primary { flex: none; margin-top: 8px; padding: 12px; font-weight: 600; b
 .big .before, .sticky .before, .full .before, tr.before, #report .before { color: var(--before-text); }
 .big .after, .sticky .after, .full .after, tr.after, #report .after { color: var(--after-text); }
 .untreated .after-key { display: none; }
+
+/* Enlarged material sample. Holding a finger on a material must not select its text or open a menu. */
+#preview { position: fixed; z-index: 10; width: 220px; padding: 10px; display: grid; gap: 6px; background: var(--field); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); font-size: 13px; line-height: 1.35; pointer-events: none; }
+#preview svg { width: 100%; height: auto; border-radius: 8px; }
+#preview small { color: var(--muted); }
+.pick, #pickerList button, .swatches div { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media print { #preview { display: none; } }
 
 /* Report: always black on white, whatever the screen appearance is. */
 @page { margin: 14mm; }

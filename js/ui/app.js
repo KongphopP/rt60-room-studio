@@ -1,3 +1,7 @@
+function newDoor(wall) {
+  return { wall, width: 0.9, height: 2.1, material: findByName(DOORS[0]) };
+}
+
 const state = {
   choice: "auto",
   room: { ...DEMO_ROOM },
@@ -9,7 +13,7 @@ const state = {
   riser: { steps: [], material: "" }, // raised floor at the back; no steps = flat floor
   edited: false, // true once the user changes the room, so it is not replaced without asking
   selected: "left",
-  door: { wall: "left", width: 0.9, height: 2.1, material: findByName(DOORS[0]) },
+  doors: [newDoor("left")],
   view: { turn: 215, tilt: 32 },
 };
 
@@ -106,13 +110,13 @@ function renderSwatches() {
 function swatch(material) {
   const family = familyOf(material);
   const zoom = ["fabric", "foam", "carpet", "perforated"].includes(family) ? 0.4 : 1;
-  return `<svg viewBox="0 0 ${zoom} ${zoom}" width="22" height="22" aria-hidden="true">${texturePattern(`sw-${material}`, family, "")}<rect width="${zoom}" height="${zoom}" fill="url(#sw-${material})"/></svg>`;
+  return `<svg viewBox="0 0 ${zoom} ${zoom}" width="22" height="22" data-material="${material}" aria-hidden="true">${texturePattern(`sw-${material}`, family, "")}<rect width="${zoom}" height="${zoom}" fill="url(#sw-${material})"/></svg>`;
 }
 
 function renderRoom() {
   if (!latest) return; // a room or door size is missing
   renderSwatches();
-  drawRoom($("room"), { room: state.room, finish: state[state.editing], view: state.view, selected: state.selected, door: state.door, k: state.k, open: state.open, riser: state.riser });
+  drawRoom($("room"), { room: state.room, finish: state[state.editing], view: state.view, selected: state.selected, doors: state.doors, k: state.k, open: state.open, riser: state.riser });
 }
 
 function overflowWarning(before, after) {
@@ -120,7 +124,7 @@ function overflowWarning(before, after) {
   const over = list("overflow"), misfit = list("misfit").filter((key) => !over.includes(key));
   const text = [
     over.length ? `Extra material is larger than the surface (${over.map(label).join(", ")}).` : "",
-    misfit.length ? `Pieces do not fit on: ${misfit.map(label).join(", ")} (too wide, too tall or too many).` : "",
+    misfit.length ? `Pieces do not fit on: ${misfit.map(label).join(", ")} (pieces or doors too wide, too tall or too many).` : "",
   ].filter(Boolean).join(" ");
   return text && `${text} Results are not reliable.`;
 }
@@ -132,7 +136,7 @@ function renderResults() {
   document.body.classList.toggle("untreated", !treated);
   // Rule of thumb: Sabine while the treated room absorbs little on average, Eyring above 20%.
   // The same formula is used for before and after so the two can be compared.
-  const probe = analyse(room, state.after, "sabine", state.door, state.open, state.riser);
+  const probe = analyse(room, state.after, "sabine", state.doors, state.open, state.riser);
   const mean = probe.absorption[2] / probe.surface;
   const auto = Math.round(mean * 100) > 20 ? "eyring" : "sabine";  // same rounding as the note
   const method = state.choice === "auto" ? auto : state.choice;
@@ -141,21 +145,21 @@ function renderResults() {
   }
   for (const b of $("chips").children) b.setAttribute("aria-pressed", b.dataset.surface === state.selected);
 
-  const valid = Object.values(room).every((v) => v > 0) && state.door.width > 0 && state.door.height > 0;
+  const valid = Object.values(room).every((v) => v > 0) && state.doors.every((d) => d.width > 0 && d.height > 0);
   $("error").textContent = valid ? "" : "Enter room and door sizes greater than 0.";
   if (!valid) {
     latest = null;
     for (const id of ["headline", "status", "sticky", "verdictText", "fullText", "gauge", "room", "chart", "table", "roomStats"]) $(id).innerHTML = "";
     return;
   }
-  const before = analyse(room, state.before, method, state.door, state.open, state.riser);
-  const after = analyse(room, state.after, method, state.door, state.open, state.riser);
+  const before = analyse(room, state.before, method, state.doors, state.open, state.riser);
+  const after = analyse(room, state.after, method, state.doors, state.open, state.riser);
   const target = BANDS.map((hz) => recommended(before.volume, hz, targetK(state.k)));
   const low = target[2] * 0.8, high = target[2] * 1.2;
 
   const count = state.people;
   const full = count && Object.fromEntries(["before", "after"].map((key) =>
-    [key, analyse(room, state[key], method, state.door, state.open, state.riser, count)]));
+    [key, analyse(room, state[key], method, state.doors, state.open, state.riser, count)]));
   const clash = [...new Set([...curtainClash(state.before), ...curtainClash(state.after)])];
   const note = clash.length ? `Items on a wall with a curtain (${clash.map(label).join(", ")}) cannot hang on the curtain. The picture and numbers treat them as in front of it.` : "";
   latest = { method, mean, before, after, full, people: count, target, treated, note, warning: overflowWarning(before, after) };
@@ -165,14 +169,13 @@ function renderResults() {
   const current = state.editing === "before" ? before : after;
   const over = current.overflow.includes(state.selected);
   const total = current.areas[state.selected];
-  const door = doorSize(room, state.door);
-  const doorArea = state.door.wall === state.selected ? door.width * door.height : 0;
+  const doorArea = doorAreaOn(openings(room, state.doors), state.selected);
   const bare = total - doorArea - state[state.editing][state.selected].patches.reduce((sum, p) => sum + p.area, 0);
   $("areaNote").textContent = over ? `${fmt(total)} m² — attached items are larger than this`
-    : `${fmt(total)} m² in total · ${fmt(bare)} m² still bare${doorArea ? ` · door ${fmt(doorArea)} m²` : ""}`;
+    : `${fmt(total)} m² in total · ${fmt(bare)} m² still bare${doorArea ? ` · doors ${fmt(doorArea)} m²` : ""}`;
   const misfit = !over && current.misfit.includes(state.selected);
-  if (misfit) $("areaNote").textContent += " · some pieces are too wide, too tall or too many to fit";
-  else if (!over && layoutSurface(room, state[state.editing], state.selected, state.door, state.k, state.riser).crowded) {
+  if (misfit) $("areaNote").textContent += " · pieces or doors are too wide, too tall or too many to fit";
+  else if (!over && layoutSurface(room, state[state.editing], state.selected, state.doors, state.k, state.riser).crowded) {
     $("areaNote").textContent += " · not enough free space, so some items are drawn overlapping";
   }
   const clashing = curtainClash(state[state.editing]).includes(state.selected);
@@ -220,7 +223,7 @@ function renderResults() {
   const shown = state[state.editing];
   $("curtain").hidden = !hasCurtain(shown);
   if (hasCurtain(shown)) {
-    const at = (open) => fmt(analyse(room, shown, method, state.door, open, state.riser).rt[2]);
+    const at = (open) => fmt(analyse(room, shown, method, state.doors, open, state.riser).rt[2]);
     $("openValue").textContent = `${Math.round(state.open * 100)}% open`;
     $("curtainNote").textContent = `500 Hz (${state.editing}): closed ${at(0)} s · fully open ${at(1)} s`;
   }
@@ -491,34 +494,55 @@ $("blank").addEventListener("click", () => {
   $("open").value = 0;
   state.riser = { steps: [], material: "" };
   renderSteps();
+  state.doors = [newDoor("left")];
+  renderDoors();
   refresh();
 });
 
-$("door").value = state.door.wall;
-$("door").addEventListener("change", (e) => {
-  state.door.wall = e.target.value;
+// Door rows are rebuilt only when one is added or removed, so typing keeps its focus.
+const MAX_DOORS = 4; // a room always keeps at least one
+const options = (list, chosen) => list.map(([value, text]) => `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`).join("");
+function renderDoors() {
+  const walls = SURFACES.filter(([key]) => key !== "floor" && key !== "ceiling");
+  const types = DOORS.map((name) => [findByName(name), MATERIALS[findByName(name)][0]]);
+  $("doors").innerHTML = state.doors.map((door, i) => `
+    <div class="door" data-index="${i}">
+      <div class="door-title"><span>Door ${i + 1}</span>${state.doors.length > 1 ? `<button type="button" data-remove aria-label="Remove door ${i + 1}">×</button>` : ""}</div>
+      <label>On<select data-key="wall">${options(walls, door.wall)}</select></label>
+      <label>Type<select data-key="material">${options(types, door.material)}</select></label>
+      <label>Width (m)<input data-key="width" type="number" min="0.1" step="0.05" inputmode="decimal" value="${door.width}"></label>
+      <label>Height (m)<input data-key="height" type="number" min="0.1" step="0.05" inputmode="decimal" value="${door.height}"></label>
+    </div>`).join("");
+  $("doorAdd").hidden = state.doors.length >= MAX_DOORS;
+}
+$("doorAdd").addEventListener("click", () => {
+  const wall = ["left", "back", "right", "front"].find((key) => !state.doors.some((d) => d.wall === key)) || "back";
+  state.doors.push(newDoor(wall));
   state.edited = true;
-  state.view = viewFor(state.door.wall, state.view);
+  state.view = viewFor(wall, state.view);
+  renderDoors();
+  refresh();
+});
+$("doors").addEventListener("click", (e) => {
+  if (!e.target.matches("[data-remove]")) return;
+  state.doors.splice(e.target.closest(".door").dataset.index, 1);
+  state.edited = true;
+  renderDoors();
+  refresh();
+});
+$("doors").addEventListener("input", (e) => {
+  const key = e.target.dataset.key;
+  if (!key) return;
+  const door = state.doors[e.target.closest(".door").dataset.index];
+  door[key] = key === "wall" || key === "material" ? e.target.value : parseFloat(e.target.value) || 0;
+  if (key === "wall") state.view = viewFor(door.wall, state.view);
+  state.edited = true;
   renderResults();
 });
-for (const [id, key] of [["doorWidth", "width"], ["doorHeight", "height"]]) {
-  $(id).value = state.door[key];
-  $(id).addEventListener("input", (e) => {
-    state.door[key] = parseFloat(e.target.value) || 0;
-    state.edited = true;
-    renderResults();
-  });
-}
+renderDoors();
 
 $("open").addEventListener("input", (e) => {
   state.open = e.target.value / 100;
-  renderResults();
-});
-
-$("doorType").innerHTML = DOORS.map((name) => `<option value="${findByName(name)}">${MATERIALS[findByName(name)][0]}</option>`).join("");
-$("doorType").addEventListener("change", (e) => {
-  state.door.material = e.target.value;
-  state.edited = true;
   renderResults();
 });
 

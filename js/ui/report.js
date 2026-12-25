@@ -12,7 +12,7 @@ const row = (cells, tag = "td") => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}
 function roomPicture(finish, turn, prefix, caption) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const view = { ...state.view, turn };
-  drawRoom(svg, { room: state.room, finish, view, selected: null, door: state.door, k: state.k, open: state.open, riser: state.riser, ghostCeiling: true });
+  drawRoom(svg, { room: state.room, finish, view, selected: null, doors: state.doors, k: state.k, open: state.open, riser: state.riser, ghostCeiling: true });
   return `<figure><svg viewBox="0 20 600 360">${svg.innerHTML.replace(/\btx-/g, `${prefix}-tx-`)}</svg><figcaption>${caption}</figcaption></figure>`;
 }
 
@@ -25,14 +25,12 @@ function roomPictures() {
 // Every part of every surface, with the same areas the calculation uses (open curtains, door).
 function materialTable(finish) {
   const { areas, riserArea } = roomShape(state.room, state.riser);
-  const size = doorSize(state.room, state.door);
-  const door = { wall: state.door.wall, area: size.width * size.height, material: state.door.material };
-  const actual = openCurtains(areas, finish, state.open, door);
+  const doors = openings(state.room, state.doors);
+  const actual = openCurtains(areas, finish, state.open, doors);
   const rows = SURFACES.flatMap(([key, name]) => {
     const { base, patches } = actual[key];
-    const doorArea = door.wall === key ? door.area : 0;
-    const bare = Math.max(0, areas[key] - doorArea - patches.reduce((sum, p) => sum + p.area, 0));
-    return [{ material: base, area: bare }, ...patches, { material: door.material, area: doorArea }]
+    const bare = Math.max(0, areas[key] - doorAreaOn(doors, key) - patches.reduce((sum, p) => sum + p.area, 0));
+    return [{ material: base, area: bare }, ...patches, ...doors.filter((d) => d.wall === key)]
       .filter((p) => p.area > 0.005)
       .map((p) => row([name, escapeHtml(MATERIALS[p.material][0] + (p.over ? ` (over ${MATERIALS[p.over][0]})` : "")), fmt(p.area), ...MATERIALS[p.material][2].map((v) => v.toFixed(2))]));
   });
@@ -46,8 +44,7 @@ function materialTable(finish) {
 // What the treatment consists of, for the summary.
 function treatmentTable() {
   const { areas } = roomShape(state.room, state.riser);
-  const size = doorSize(state.room, state.door);
-  const rows = treatmentList(areas, state.before, state.after, { wall: state.door.wall, area: size.width * size.height });
+  const rows = treatmentList(areas, state.before, state.after, openings(state.room, state.doors));
   if (!rows.length) return "<p>No material was added. See the material tables for what changed.</p>";
   const name = (key) => MATERIALS[key][0];
   return `<p>Treated with:</p><table class="mat"><thead>${row(["Surface", "Material", "Area (m²)", "Pieces"], "th")}</thead><tbody>${rows.map((r) => row([

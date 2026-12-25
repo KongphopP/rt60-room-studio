@@ -26,19 +26,24 @@ function viewFor(key, view) {
   return { ...view, turn: { back: 35, front: 215, right: 55, left: -55 }[key] };
 }
 
-// Where the door sits on its wall, as fractions of the wall. Placed towards the back, away from the screen.
-// A door where the riser is stands on top of it.
-function doorPlace(room, door, riser) {
-  const size = doorSize(room, door);
-  const width = size.width / size.wallLength;
-  const start = door.wall === "left" ? Math.max(0, 0.94 - width) : Math.min(0.06, 1 - width);
-  // Distances from the back wall that the door covers; it stands on the highest step under it.
-  const [from, to] = door.wall === "left" ? [(1 - start - width) * room.length, (1 - start) * room.length]
-    : door.wall === "right" ? [start * room.length, (start + width) * room.length]
-    : door.wall === "back" ? [0, 0.01] : [room.length, room.length];
-  const base = Math.max(0, ...riserSize(room, riser).steps.filter((s) => s.near < to && s.far > from).map((s) => s.top)) / room.height;
-  const height = Math.min(size.height / room.height, 1 - base);
-  return { start, end: start + width, width, height, base };
+// Where each door sits on its wall, as fractions of the wall. Placed towards the back, away from the screen,
+// with further doors on the same wall beside the first. A door where the riser is stands on top of it.
+function doorPlaces(room, doors, riser) {
+  const used = {};
+  return doorList(doors).map((door) => {
+    const size = doorSize(room, door);
+    const width = size.width / size.wallLength;
+    const offset = used[door.wall] || 0;
+    used[door.wall] = offset + width + 0.03;
+    const start = door.wall === "left" ? Math.max(0, 0.94 - offset - width) : Math.min(0.06 + offset, 1 - width);
+    // Distances from the back wall that the door covers; it stands on the highest step under it.
+    const [from, to] = door.wall === "left" ? [(1 - start - width) * room.length, (1 - start) * room.length]
+      : door.wall === "right" ? [start * room.length, (start + width) * room.length]
+      : door.wall === "back" ? [0, 0.01] : [room.length, room.length];
+    const base = Math.max(0, ...riserSize(room, riser).steps.filter((s) => s.near < to && s.far > from).map((s) => s.top)) / room.height;
+    const height = Math.min(size.height / room.height, 1 - base);
+    return { wall: door.wall, material: door.material, start, end: start + width, width, height, base };
+  });
 }
 
 // Boxes are [centre u, centre v, width, height] in metres on the surface.
@@ -66,7 +71,7 @@ function freeSpot([u, v, w, h], taken, lu, lv) {
 
 // Positions of the attached items on one surface, kept clear of each other, the door and the screen.
 // "crowded" means something had to be drawn overlapping because there is no free space left.
-function layoutSurface(room, finish, key, door, use, riser) {
+function layoutSurface(room, finish, key, doors, use, riser) {
   const lu = key === "left" || key === "right" ? room.length : room.width;
   const flat = key === "floor" || key === "ceiling";
   const lv = flat ? room.length : room.height;
@@ -83,9 +88,8 @@ function layoutSurface(room, finish, key, door, use, riser) {
     }
   }
   const stepBoxes = taken.length; // everything listed so far is the riser
-  if (key === door.wall) {
-    const d = doorPlace(room, door, riser);
-    taken.push([((d.start + d.end) / 2) * lu, (d.base + d.height / 2) * lv, d.width * lu, d.height * lv]);
+  for (const d of doorPlaces(room, doors, riser)) {
+    if (d.wall === key) taken.push([((d.start + d.end) / 2) * lu, (d.base + d.height / 2) * lv, d.width * lu, d.height * lv]);
   }
   if (key === "front") {
     const [sw, sh, sv] = screenSize(room, use);
@@ -136,7 +140,7 @@ function layoutSurface(room, finish, key, door, use, riser) {
   return { pieces, crowded };
 }
 
-function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghostCeiling, riser }) {
+function drawRoom(svg, { room, finish, view, selected, doors, k: use, open, ghostCeiling, riser }) {
   const a = room.width / 2, b = room.length / 2, c = room.height / 2;
   const t = rad(view.turn), p = rad(view.tilt);
   const flat = ([x, y, z]) => [
@@ -184,12 +188,12 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
     const [lu, lv] = extent(key), clamp = (n) => Math.max(0, Math.min(1, n));
     return quad(key, clamp((cu - bw / 2) / lu), clamp((cu + bw / 2) / lu), clamp((cv - bh / 2) / lv), clamp((cv + bh / 2) / lv));
   };
-  const { start: doorStart, end: doorEnd, width: doorWidth, height: doorHeight, base: doorBase } = doorPlace(room, door, riser);
-  const glazed = MATERIALS[door.material][3] === "glass";
-  const drawDoor = () => {
-    const [kx, ky] = project(FACES[door.wall].at(doorEnd - doorWidth * 0.15, doorBase + doorHeight * 0.48, a, b, c));
-    return `<polygon points="${quad(door.wall, doorStart, doorEnd, doorBase, doorBase + doorHeight)}" fill="${glazed ? "#a9d3e6" : "#8a5a36"}" stroke="${glazed ? "#4d6b7a" : "#3f2715"}" stroke-width="3"/>` +
-      `<polygon points="${quad(door.wall, doorStart + doorWidth * 0.15, doorEnd - doorWidth * 0.28, doorBase + doorHeight * 0.1, doorBase + doorHeight * 0.9)}" fill="none" stroke="${glazed ? "#ffffff" : "#b98a62"}" stroke-width="2"/>` +
+  const places = doorPlaces(room, doors, riser);
+  const drawDoor = ({ wall, material, start, end, width, height, base }) => {
+    const glazed = MATERIALS[material][3] === "glass";
+    const [kx, ky] = project(FACES[wall].at(end - width * 0.15, base + height * 0.48, a, b, c));
+    return `<polygon points="${quad(wall, start, end, base, base + height)}" fill="${glazed ? "#a9d3e6" : "#8a5a36"}" stroke="${glazed ? "#4d6b7a" : "#3f2715"}" stroke-width="3"/>` +
+      `<polygon points="${quad(wall, start + width * 0.15, end - width * 0.28, base + height * 0.1, base + height * 0.9)}" fill="none" stroke="${glazed ? "#ffffff" : "#b98a62"}" stroke-width="2"/>` +
       `<circle cx="${kx}" cy="${ky}" r="4" fill="#f1d27a" stroke="#3f2715"/>`;
   };
   const visible = Object.keys(FACES).filter((key) => facing(key, view) > 0.02);
@@ -208,7 +212,7 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
     }
     // Each extra material is drawn as separate panels whose total size matches its share of the surface.
     const [lu, lv] = extent(key);
-    for (const { material, box: [cu, cv, bw, bh], behind, curtain } of layoutSurface(room, finish, key, door, use, riser).pieces) {
+    for (const { material, box: [cu, cv, bw, bh], behind, curtain } of layoutSurface(room, finish, key, doors, use, riser).pieces) {
       if (behind) {
         for (const box of behind.boxes) out += `<polygon points="${boxQuad(key, box)}" fill="${fill(key, behind.material)}" stroke="#1d1d1f" stroke-width="2"/>`;
       }
@@ -220,7 +224,7 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
       const [sw, sh, sv] = screenSize(room, use);
       out += `<polygon points="${boxQuad(key, [room.width / 2, sv, sw, sh])}" fill="${use === 6 ? "#fbfbfd" : "#16161a"}" stroke="#8e8e93" stroke-width="${use === 6 ? 5 : 3}"/>`;
     }
-    if (key === door.wall) out += drawDoor();
+    for (const place of places) if (place.wall === key) out += drawDoor(place);
     if (hidden) {
       floating = out.slice(start);
       out = out.slice(0, start);
@@ -271,7 +275,9 @@ function drawRoom(svg, { room, finish, view, selected, door, k: use, open, ghost
     out += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" pointer-events="none">${name}</text>`;
   }
   // A door on a wall facing the camera is hidden, so show its outline.
-  if (!visible.includes(door.wall)) out += `<polygon points="${quad(door.wall, doorStart, doorEnd, doorBase, doorBase + doorHeight)}" fill="#8a5a36" fill-opacity="0.18" stroke="#8a5a36" stroke-width="2.5" pointer-events="none"/>`;
+  for (const { wall, start, end, height, base } of places) {
+    if (!visible.includes(wall)) out += `<polygon points="${quad(wall, start, end, base, base + height)}" fill="#8a5a36" fill-opacity="0.18" stroke="#8a5a36" stroke-width="2.5" pointer-events="none"/>`;
+  }
   // Edges of the whole box, so the near (hidden) walls are still readable.
   for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
     if (i & bit) continue;
