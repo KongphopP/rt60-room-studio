@@ -256,9 +256,14 @@ function drawRoom(svg, { room, finish, view, selected, doors, k: use, open, ghos
           `<polygon points="${points}" fill="#000" opacity="${shade}"/></g>`;
       }
     }
-    furniture(room, use, raised.steps).forEach(([x0, x1, y0, y1, z0, z1, colour], index) => {
+    const boxes = furniture(room, use, raised.steps);
+    const centreOf = ([x0, x1, y0, y1, z0, z1]) => depth([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
+    boxes.forEach((box, index) => {
+      const [x0, x1, y0, y1, z0, z1, colour] = box;
       const at = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
-      const centre = depth([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
+      // A leg is drawn just before the top resting on it, or its near end would show through that top.
+      const top = boxes.find((o) => o[4] === z1 && o[0] <= x0 && o[1] >= x1 && o[2] <= y0 && o[3] >= y1);
+      const centre = top ? centreOf(top) - 1e-6 : centreOf(box);
       for (const [normal, ids, light] of [
         [[0, 0, 1], [4, 5, 7, 6], 0.18], [[1, 0, 0], [1, 3, 7, 5], 0], [[-1, 0, 0], [0, 4, 6, 2], 0],
         [[0, 1, 0], [2, 6, 7, 3], -0.12], [[0, -1, 0], [0, 1, 5, 4], -0.12],
